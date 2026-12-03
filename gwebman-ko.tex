@@ -246,6 +246,9 @@ make selfdoc      # -> build/gweb.pdf, GWEB woven as a literate program
 코드를 통틀어 한 쪽에 들어가면 한 쪽에 함께 놓인다. 코드 파트는 그 자체가 한
 쪽보다 길지 않은 한 쪽 경계에서 나뉘지 않는다.
 
+목차 쪽은 \.{CWEB}에서처럼 맨 끝에 나온다. \TeX을 한 번만 돌리기 때문이다.
+제본할 때는 앞으로 옮기면 된다.
+
 \section{코드를 찍는 방식}
 예약어와 사용자 정의 형은 굵게, 그 밖의 식별자는 이탤릭으로, 문자열과 룬
 리터럴은 타자체(\.{CWEB}처럼 \cw{cmtex10})로, 수와 주석은 로만체로 찍는다.
@@ -390,7 +393,10 @@ luatex foo.tex
 자체에는 특별한 플래그가 필요 없다. 글꼴은 파일에 심지 않고 이름으로 고르므로
 미리 설치해 두어야 한다. 글꼴을 고르는 \cw{\bs sethangulfont} 줄들은 따로 떨어진
 \cw{hangulfont.tex}(\cw{kotexgweb.tex}가 불러들인다)에 있으니, 다른 서체를
-쓰고 싶으면 그 파일 하나만 고치면 된다. 예제 \cw{rps}는 이렇게 만든 완전한
+쓰고 싶으면 그 파일 하나만 고치면 된다. 글꼴은
+\pdfURL{noto-cjk 릴리즈}{https://github.com/notofonts/noto-cjk/releases}에서 이름이
+\cw{CJKkr}로 끝나는 묶음을 받는다. 더 작은 \cw{NotoSerifKR}와 \cw{NotoSansKR}는
+글꼴 이름이 달라서 \cw{luatex}이 찾지 못하므로 쓸 수 없다. 예제 \cw{rps}는 이렇게 만든 완전한
 웹이다. 그리고 다른 언어를 지원하려면 \cw{kotexgweb.tex}를 본보기로 삼아 베끼면
 된다.
 

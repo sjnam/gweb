@@ -244,6 +244,9 @@ running heads. A whole section---its commentary and its code---is kept
 together on one page when it fits, and a code part is never split across a page
 boundary unless it is itself taller than a page.
 
+The contents page comes out last, as in \.{CWEB}, because \TeX\ makes a single
+pass; move it to the front when you bind the document.
+
 \section{How code is set}
 Reserved words and user-defined types are bold, other identifiers italic, string
 and rune literals typewriter (in \cw{cmtex10}, as in \.{CWEB}), numbers and comments
@@ -391,7 +394,11 @@ need. \cw{gweave} itself needs no special flag. The
 fonts are selected by name, not embedded, so they must already be installed
 locally; the \cw{\bs sethangulfont} lines live in their own \cw{hangulfont.tex}
 (loaded by \cw{kotexgweb.tex}), so edit that one file if you want different
-typefaces. The \cw{rps} example is a complete web built this
+typefaces. Take the fonts from the
+\pdfURL{noto-cjk releases}{https://github.com/notofonts/noto-cjk/releases}, in the
+packages whose names end in \cw{CJKkr}. The smaller \cw{NotoSerifKR} and
+\cw{NotoSansKR} will not do: their fonts go by other names, so \cw{luatex} does not
+find them. The \cw{rps} example is a complete web built this
 way, and \cw{kotexgweb.tex} is the file to copy as a model for a language of
 your own.
 
