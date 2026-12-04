@@ -108,9 +108,28 @@
 \def\K{\coloneqq}
 
 % Go's bit-clear operator "&^", likewise redefinable. It has no C counterpart, so
-% its glyph is a choice rather than a tradition: a circled slash, read as "and
-% not". Say, for instance, \let\AN=\setminus in your limbo to prefer another.
-\def\AN{\oslash}
+% its glyph is a choice rather than a tradition: a circled backslash, the sign of
+% set difference in a ring to match the circled plus of "^". Say, for instance,
+% \let\AN=\setminus in your limbo to prefer another.
+%
+% Plain TeX has no \obslash, so it comes from the St Mary's Road symbol font. Where
+% that is not installed -- its stmaryrd.sty, which \openin can look for without an
+% error, is then missing too -- \oslash stands in.
+\newfam\stmfam
+\newread\stmfile
+\let\obslash=\oslash
+\openin\stmfile=stmaryrd.sty
+\ifeof\stmfile\else
+  \closein\stmfile
+  \font\tenstm=stmary10 \font\sevenstm=stmary7 \font\fivestm=stmary5
+  \ifx\tenstm\nullfont\else
+    \textfont\stmfam=\tenstm \scriptfont\stmfam=\sevenstm
+    \scriptscriptfont\stmfam=\fivestm
+    \count255=\stmfam \multiply\count255 by 256 \advance\count255 by "203B
+    \mathchardef\obslash=\count255
+  \fi
+\fi
+\def\AN{\obslash}
 
 % ---- running headers --------------------------------------------------------
 % The document title is the upper-cased job name; the current group title is set

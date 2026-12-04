@@ -3413,7 +3413,7 @@ case ":=":
 \.{CWEB}'s circled plus for \.{\^}; the shifts are tight double angles. Each
 assignment form simply appends an \.{=}. Bit-clear, \.{\&\^}, is \GO/'s alone---C
 has no such operator, so its glyph is a choice and not a tradition---and it goes
-out through a macro of its own, \.{\\AN}, a circled slash by default, on the same
+out through a macro of its own, \.{\\AN}, a circled backslash by default, on the same
 reasoning as \.{\\K} above.
 @<Typeset a bitwise or shift operator@>=
 case "|":
