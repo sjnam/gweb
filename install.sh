@@ -1,17 +1,16 @@
 #!/bin/sh
-# install.sh -- install the GWEB tools, macro package, and man page.
+# install.sh -- install the GWEB tools and macro package.
 #
 # Installs:
 #   gtangle, gweave        -> BINDIR        (default $PREFIX/bin)
 #   gwebmac.tex, kotexgweb.tex, hangulfont.tex
 #                          -> TEXMFDIR/tex/plain/gweb  (default your TEXMFHOME)
-#   gweb.1                 -> MANDIR        (default $PREFIX/share/man/man1)
 #
 # Usage:
-#   ./install.sh [--prefix=DIR] [--bindir=DIR] [--mandir=DIR] [--texmf=DIR]
+#   ./install.sh [--prefix=DIR] [--bindir=DIR] [--texmf=DIR]
 #   ./install.sh --uninstall [same dir options]
 #
-# Environment variables PREFIX, BINDIR, MANDIR, TEXMFDIR, GO override the
+# Environment variables PREFIX, BINDIR, TEXMFDIR, GO override the
 # defaults too. A system-wide install usually needs sudo, e.g.
 #   sudo ./install.sh --prefix=/usr/local --texmf="$(kpsewhich -var-value TEXMFLOCAL)"
 set -eu
@@ -21,7 +20,6 @@ cd "$(dirname "$0")"
 GO="${GO:-go}"
 PREFIX="${PREFIX:-/usr/local}"
 BINDIR="${BINDIR:-}"
-MANDIR="${MANDIR:-}"
 TEXMFDIR="${TEXMFDIR:-}"
 uninstall=0
 
@@ -29,7 +27,6 @@ for arg in "$@"; do
 	case "$arg" in
 	--prefix=*) PREFIX="${arg#*=}" ;;
 	--bindir=*) BINDIR="${arg#*=}" ;;
-	--mandir=*) MANDIR="${arg#*=}" ;;
 	--texmf=*) TEXMFDIR="${arg#*=}" ;;
 	--uninstall) uninstall=1 ;;
 	-h | --help)
@@ -45,7 +42,6 @@ done
 
 # Derive the remaining defaults after --prefix is known.
 : "${BINDIR:=$PREFIX/bin}"
-: "${MANDIR:=$PREFIX/share/man/man1}"
 if [ -z "$TEXMFDIR" ]; then
 	TEXMFDIR="$(kpsewhich -var-value TEXMFHOME 2>/dev/null || true)"
 	[ -n "$TEXMFDIR" ] || TEXMFDIR="$HOME/texmf"
@@ -55,11 +51,11 @@ GWEBMACDIR="$TEXMFDIR/tex/plain/gweb"
 if [ "$uninstall" = 1 ]; then
 	echo "Uninstalling GWEB..."
 	rm -f "$BINDIR/gtangle" "$BINDIR/gweave"
-	rm -f "$MANDIR/gweb.1"
+	rm -f "$PREFIX/share/man/man1/gweb.1" # installed by GWEB 0.11.0 and earlier
 	rm -f "$GWEBMACDIR/gwebmac.tex" "$GWEBMACDIR/kotexgweb.tex" "$GWEBMACDIR/hangulfont.tex"
 	rmdir "$GWEBMACDIR" 2>/dev/null || true
 	[ -f "$TEXMFDIR/ls-R" ] && command -v mktexlsr >/dev/null 2>&1 && mktexlsr "$TEXMFDIR" >/dev/null 2>&1 || true
-	echo "Removed gtangle, gweave, the man page, and the TeX macros."
+	echo "Removed gtangle, gweave, and the TeX macros."
 	exit 0
 fi
 
@@ -86,16 +82,11 @@ cp kotexgweb.tex "$GWEBMACDIR/kotexgweb.tex"
 cp hangulfont.tex "$GWEBMACDIR/hangulfont.tex"
 [ -f "$TEXMFDIR/ls-R" ] && command -v mktexlsr >/dev/null 2>&1 && mktexlsr "$TEXMFDIR" >/dev/null 2>&1 || true
 
-echo "Installing the man page into $MANDIR ..."
-mkdir -p "$MANDIR"
-cp gweb.1 "$MANDIR/"
-
 echo
 echo "Done. Installed:"
 echo "  $BINDIR/gtangle"
 echo "  $BINDIR/gweave"
 echo "  $GWEBMACDIR/gwebmac.tex, kotexgweb.tex, hangulfont.tex"
-echo "  $MANDIR/gweb.1"
 echo
 case ":$PATH:" in
 *":$BINDIR:"*) ;;

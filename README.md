@@ -23,8 +23,7 @@ MacTeX. From a checkout:
 ./install.sh --prefix="$HOME/.local"   # or a prefix of your own
 ```
 
-This installs both commands, the TeX macros, and the man page; `./install.sh --help`
-lists the options.
+This installs both commands and the TeX macros; `./install.sh --help` lists the options.
 
 ## Usage
 

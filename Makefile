@@ -106,7 +106,7 @@ bump:
 	@$(MAKE) --no-print-directory generate >/dev/null
 	@echo "bumped to $(VERSION); verify with 'make bootstrap test', then commit, tag, push"
 
-# Full install: the commands, gwebmac.tex, and the man page. Pass options
+# Full install: the commands and the TeX macros. Pass options
 # through, e.g.  make install ARGS=--prefix=$$HOME/.local . May need sudo for a
 # system prefix. See install.sh --help.
 install:
@@ -116,7 +116,7 @@ install:
 uninstall:
 	./install.sh --uninstall $(ARGS)
 
-# Just the two commands, the Go way (into $GOBIN); no macros or man page.
+# Just the two commands, the Go way (into $GOBIN); no macros.
 # gweave's source is generated first, since it is not committed.
 install-tools: generate
 	$(GO) install ./cmd/gtangle ./cmd/gweave
