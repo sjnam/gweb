@@ -290,6 +290,31 @@
        depth \the\dp\linkbox\space << /Subtype /Link /Border [ 0 0 0 ]
        /A << /S /URI /URI (#2) >> >>}\box\linkbox\relax
   \else #1 ({\tt#2})\fi\fi}
+% Links within a document, to a spot of the author's choosing: \pdfanchor{name}
+% marks the spot, and \pdfgoto{text}{name} sets `text' in blue as a clickable
+% link to it, before or after it in the document. Unlike a section number, the
+% name stays right when sections come and go. The anchor is raised for the same
+% reason as in \dest. On the dvipdfmx route its name gets a prefix, lest one like
+% `mix' be taken for the roman numeral of a section. With no PDF back end the
+% text is printed alone.
+\def\pdfanchor#1{%
+  \ifpdf
+    \ifhmode \smash{\raise\baselineskip\hbox to0pt{\pdfdest name{#1} fith}}%
+    \else \pdfdest name{#1} fith\relax \fi
+  \else\ifdvipdf
+    \smash{\raise\baselineskip\hbox to0pt{%
+      \special{pdf: dest (anchor.#1) [ @thispage /FitH @ypos ]}\hss}}%
+  \fi\fi}
+\def\pdfgoto#1#2{%
+  \ifpdf
+    \pdfstartlink attr{/Border[0 0 0]}goto name{#2}\relax
+    \pdfliteral{0 0 1 rg}#1\pdfliteral{0 g}\pdfendlink
+  \else\ifdvipdf
+    \setbox\linkbox=\hbox{\special{pdf: bc [ 0 0 1 ]}#1\special{pdf: ec}}%
+    \special{pdf: ann width \the\wd\linkbox\space height \the\ht\linkbox\space
+       depth \the\dp\linkbox\space << /Subtype /Link /Border [ 0 0 0 ]
+       /A << /S /GoTo /D (anchor.#2) >> >>}\box\linkbox\relax
+  \else #1\fi\fi}
 {\catcode`\~=12 \gdef\TILDE/{~}} % ~ in a URL
 {\catcode`\_=12 \gdef\UNDER/{_}} % _ in a URL
 % \runheadline places \runhead like plain TeX's \makeheadline, for use inside

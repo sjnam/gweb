@@ -367,6 +367,12 @@ $\ll$과 $\gg$로 찍는다. 함수 이름이나 키워드 뒤에 \cw{(}가 오�
 at 기호는 \cw{@@}로 쓰고(\cw{.gw}의 보통 탈출 방식이다), \cw{\char126}는
 \cw{\bs TILDE/}로, \cw{\char95}는 \cw{\bs UNDER/}로 쓴다.
 
+문서 안의 한 자리로 가는 링크를 걸려면, 그 자리에
+\cw{\bs pdfanchor\char123 name\char125}을 적고, 앞에서든 뒤에서든
+\cw{\bs pdfgoto\char123 text\char125\char123 name\char125}으로 가리킨다. 그러면
+{\it text\/}가 파란 글씨의 링크가 된다. 절 번호와 달리 이름은 절을 더하거나 빼도
+어긋나지 않는다.
+
 \chapter{다른 언어로 짜기}
 \noindent 명령 \cw{gweave}가 짜낸 문서에 써 넣는 고정된 문구는 모두 매크로를
 거친다. 코드 파트 아래의 상호 참조 메모, {\it 절 이름 목록\/}의 머리, 목차
