@@ -579,7 +579,7 @@ two operands never abut without an operator between them {\it except\/} in a
 declaration, |name Type|, and a string cannot be a type---so a raw string standing
 immediately after an operand end can only be the tag of the field it follows.
 Everywhere else a raw string is preceded by an operator, a bracket, a comma, or a
-keyword, and keeps its backquotes.
+keyword, and keeps its typewriter backquotes.
 @<The effective token class@>=
 func structTagged(t token, prevKind tokKind, prevText string) token {
 	if t.kind == tkString && len(t.text) > 1 && isOperandEnd(prevKind, prevText) &&
@@ -2012,7 +2012,7 @@ case common.AIndexDef:
 not the source's. A significant token is classified, recorded in the index when
 the run records and the name is indexable---as a definition if an \.{@@!} stands
 before it, as in a code part---and set in its effective class---a
-field tag inside a |...| losing its backquotes just as one in a code part does.
+field tag inside a |...| taking roman backquotes just as one in a code part does.
 The |indenter| rides along so the classifier can tell a block brace from a
 composite one, a slice colon from a map's, exactly as it does in a code part.
 @<Set one token of an inline atom@>=
@@ -5536,7 +5536,7 @@ func TestWeaveMultilineRawString(t *testing.T) {
 	}
 }
 
-@ A field tag sheds its backquotes; a raw string anywhere else keeps them. The
+@ A field tag's backquotes are set roman; any other raw string's, typewriter. The
 witness puts one of each in every place a raw string can stand---after a type
 (the tag), and after a paren, a brace, a comma, a key's colon, and a keyword.
 @(gweave_test.go@>=
