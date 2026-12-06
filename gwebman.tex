@@ -137,9 +137,8 @@ for you, and removes a stray copy if you include one.
 belongs to \.{CWEB}: GNU \cw{make} has built-in rules that hand any \cw{.w} file to
 \cw{ctangle} and \cw{cweave}, so a bare \cw{make foo} beside a \GO/ web \cw{foo.w}
 would try to compile it as \CEE/, and editors and GitHub take a \cw{.w} for \.{CWEB}
-as well. A web still named \cw{foo.w} works as before: given a bare name, both
-commands read \cw{foo.gw}, or \cw{foo.w} if that is all there is, and a name given
-with its extension is read as it is. Change files keep \cw{.ch}.
+as well. Given a bare name, both commands read \cw{foo.gw}; a name given with its
+extension is read as it is. Change files keep \cw{.ch}.
 
 \section{No preprocessor}
 \GO/ has no preprocessor, so \cw{@d} never generates code: \cw{gtangle} ignores it

@@ -1,9 +1,8 @@
 # GWEB source format
 
-A GWEB source file (`.gw`; an older web may still end in `.w`, which the tools also
-read) is a sequence of **sections**, mirroring CWEB. Everything
-before the first section is **limbo** (TeX preamble for `gweave`, ignored by
-`gtangle`). Each section has up to three parts, in order:
+A GWEB source file (`.gw`) is a sequence of **sections**, mirroring CWEB.
+Everything before the first section is **limbo** (TeX preamble for `gweave`,
+ignored by `gtangle`). Each section has up to three parts, in order:
 
 1. **TeX part** — commentary/documentation (plain TeX, copied to the woven output).
 2. **Definition part** — `@d` / `@f` / `@s` directives (formatting hints).

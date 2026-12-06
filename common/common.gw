@@ -189,35 +189,20 @@ func (w *Web) at(line int) string {
 }
 
 @ |DefaultExt| supplies a default extension when the user omits one, so the
-commands accept a bare name as \.{CWEB} does; they use it for a change file, so
-\.{wc} names \.{wc.ch}. A name that already has an extension, or is empty, is
-returned unchanged.
+commands accept a bare name as \.{CWEB} does: for the web, \.{wc} names
+\.{wc.gw}, and for a change file, \.{wc.ch}. A name that already has an
+extension, or is empty, is returned unchanged.
+
+A web's own extension is \.{.gw}. \.{GWEB} first used \CEE/\.{WEB}'s \.{.w}, but
+that extension is taken: \.{GNU make} has built-in rules that hand any \.{.w}
+file to \.{ctangle} and \.{cweave}, and editors and GitHub take one for
+\.{CWEB}.
 @<Supply a default file extension@>=
 func DefaultExt(name, ext string) string {
 	if name == "" || filepath.Ext(name) != "" {
 		return name
 	}
 	return name + ext
-}
-
-@ A web's own extension is \.{.gw}, so \.{gtangle wc} reads \.{wc.gw}. \.{GWEB}
-first used \CEE/\.{WEB}'s \.{.w}, but that extension is taken: \.{GNU make} has
-built-in rules that hand any \.{.w} file to \.{ctangle} and \.{cweave}, and editors
-and GitHub take one for \.{CWEB}. A web still named \.{wc.w} is found all the
-same: |WebFile| falls back to the old extension when the bare name has no
-\.{.gw} file beside it but has a \.{.w} one. A name given with an extension is
-used as it is.
-@<Supply a default file extension@>=
-func WebFile(name string) string {
-	if name == "" || filepath.Ext(name) != "" {
-		return name
-	}
-	if _, err := os.Stat(name + ".gw"); err != nil {
-		if _, err := os.Stat(name + ".w"); err == nil {
-			return name + ".w"
-		}
-	}
-	return name + ".gw"
 }
 
 @ Include expansion. As in \.{CWEB}, \.{@@i} is line-oriented: a line whose first
@@ -1397,6 +1382,7 @@ func TestCodePragmaP(t *testing.T) {
 func TestDefaultExt(t *testing.T) {
 	cases := []struct{ name, ext, want string }{
 		{"wc", ".ch", "wc.ch"},         // bare name gets the extension
+		{"wc", ".gw", "wc.gw"},         // a web's, likewise
 		{"wc.ch", ".ch", "wc.ch"},      // already has one: unchanged
 		{"foo.bar", ".ch", "foo.bar"},  // a different extension is respected
 		{"dir/wc", ".ch", "dir/wc.ch"}, // path components are fine
@@ -1405,34 +1391,6 @@ func TestDefaultExt(t *testing.T) {
 	for _, c := range cases {
 		if got := DefaultExt(c.name, c.ext); got != c.want {
 			t.Errorf("DefaultExt(%q, %q) = %q, want %q", c.name, c.ext, got, c.want)
-		}
-	}
-}
-
-@ A bare web name gets \.{.gw}, or \.{.w} when only an old-style web is there;
-\.{.gw} wins when both are; a given extension is kept.
-@(common_test.go@>=
-func TestWebFile(t *testing.T) {
-	dir := t.TempDir()
-	touch := func(name string) {
-		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	touch("old.w")
-	touch("both.w")
-	touch("both.gw")
-	at := func(name string) string { return filepath.Join(dir, name) }
-	cases := []struct{ name, want string }{
-		{at("new"), at("new.gw")},   // nothing there: the new extension
-		{at("old"), at("old.w")},    // only an old-style web: fall back
-		{at("both"), at("both.gw")}, // both: .gw wins
-		{at("old.w"), at("old.w")},  // an extension given is kept
-		{"", ""},
-	}
-	for _, c := range cases {
-		if got := WebFile(c.name); got != c.want {
-			t.Errorf("WebFile(%q) = %q, want %q", c.name, got, c.want)
 		}
 	}
 }

@@ -56,7 +56,7 @@ func reportProgress(w *common.Web) {
 
 //line cmd/gtangle/gtangle.gw:92
 func run(input, changeFile, outDir string) error {
-	input = common.WebFile(input)
+	input = common.DefaultExt(input, ".gw")
 	changeFile = common.DefaultExt(changeFile, ".ch")
 	w, err := common.ParseWithChange(input, changeFile)
 	if err != nil {

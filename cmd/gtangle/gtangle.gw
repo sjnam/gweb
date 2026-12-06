@@ -12,7 +12,7 @@
 This is the command-line front end of \.{gtangle}; the tangle engine it drives is
 defined in the second half of this web. The input may be named with or without
 its \.{.gw} extension, as \.{CWEB}'s may without \.{.w}: \.{gtangle wc} reads
-\.{wc.gw}, or an old-style \.{wc.w} if that is all there is (see |WebFile|). The unnamed \.{@@c}
+\.{wc.gw} (see |DefaultExt|). The unnamed \.{@@c}
 sections are written to the input's base name with a \.{.go} extension (in the
 \.{-o} directory, default the input's directory); \.{@@(file@@>=} sections are
 written to their named files.
@@ -90,7 +90,7 @@ report, tangles (always with \.{//line} directives), and writes each output
 file, creating its directory if necessary.
 @<Tangle the web and write its files@>=
 func run(input, changeFile, outDir string) error {
-	input = common.WebFile(input)
+	input = common.DefaultExt(input, ".gw")
 	changeFile = common.DefaultExt(changeFile, ".ch")
 	w, err := common.ParseWithChange(input, changeFile)
 	if err != nil {

@@ -128,7 +128,7 @@ func (w *Web) at(line int) string {
 	return fmt.Sprintf("line %d", line)
 }
 
-//line common/common.gw:196
+//line common/common.gw:201
 func DefaultExt(name, ext string) string {
 	if name == "" || filepath.Ext(name) != "" {
 		return name
@@ -136,20 +136,7 @@ func DefaultExt(name, ext string) string {
 	return name + ext
 }
 
-//line common/common.gw:211
-func WebFile(name string) string {
-	if name == "" || filepath.Ext(name) != "" {
-		return name
-	}
-	if _, err := os.Stat(name + ".gw"); err != nil {
-		if _, err := os.Stat(name + ".w"); err == nil {
-			return name + ".w"
-		}
-	}
-	return name + ".gw"
-}
-
-//line common/common.gw:227
+//line common/common.gw:212
 func expandIncludes(file string, depth int) ([]string, []srcLoc, error) {
 	if depth > 25 {
 		return nil, nil, fmt.Errorf("gweb: @i include nesting too deep at %q", file)
@@ -177,14 +164,14 @@ func expandIncludes(file string, depth int) ([]string, []srcLoc, error) {
 				return nil, nil, fmt.Errorf("%s:%d: %w", file, i+1, err)
 			}
 
-//line common/common.gw:275
+//line common/common.gw:260
 			h, rest, hLocs, restLocs := hoistLimboDirectives(sub, subLocs)
 			hoisted = append(hoisted, h...)
 			hoistedLocs = append(hoistedLocs, hLocs...)
 			lines = append(lines, rest...)
 			locs = append(locs, restLocs...)
 
-//line common/common.gw:254
+//line common/common.gw:239
 			continue
 		}
 		lines = append(lines, line)
@@ -193,7 +180,7 @@ func expandIncludes(file string, depth int) ([]string, []srcLoc, error) {
 	return append(hoisted, lines...), append(hoistedLocs, locs...), nil
 }
 
-//line common/common.gw:286
+//line common/common.gw:271
 func hoistLimboDirectives(lines []string, locs []srcLoc) (h, rest []string, hLocs, restLocs []srcLoc) {
 	end := 0
 	for i, line := range lines {
@@ -209,7 +196,7 @@ func hoistLimboDirectives(lines []string, locs []srcLoc) (h, rest []string, hLoc
 	return lines[:end], lines[end:], locs[:end], locs[end:]
 }
 
-//line common/common.gw:302
+//line common/common.gw:287
 func isLimboDirective(t string) bool {
 	if len(t) < 2 || t[0] != '@' {
 		return false
@@ -221,7 +208,7 @@ func isLimboDirective(t string) bool {
 	return false
 }
 
-//line common/common.gw:314
+//line common/common.gw:299
 func includeDirective(line string) (name string, ok bool) {
 	t := strings.TrimLeft(line, " \t")
 	if !strings.HasPrefix(t, "@i") {
@@ -235,7 +222,7 @@ func includeDirective(line string) (name string, ok bool) {
 	return name, name != ""
 }
 
-//line common/common.gw:332
+//line common/common.gw:317
 func (w *Web) collectNames() {
 	seen := map[string]bool{}
 	add := func(name string) {
@@ -258,7 +245,7 @@ func (w *Web) collectNames() {
 	}
 }
 
-//line common/common.gw:357
+//line common/common.gw:342
 func (w *Web) prefixMatches(prefix string) int {
 	n := 0
 	for _, full := range w.full {
@@ -269,7 +256,7 @@ func (w *Web) prefixMatches(prefix string) int {
 	return n
 }
 
-//line common/common.gw:376
+//line common/common.gw:361
 func (w *Web) checkNames() []string {
 	defined := map[string]bool{}
 	for _, s := range w.Sections {
@@ -282,7 +269,7 @@ func (w *Web) checkNames() []string {
 
 	for _, s := range w.Sections {
 
-//line common/common.gw:407
+//line common/common.gw:392
 		scan := func(raw string) {
 			for _, a := range ScanCode(raw) {
 				if a.Kind != ARef {
@@ -305,7 +292,7 @@ func (w *Web) checkNames() []string {
 			}
 		}
 
-//line common/common.gw:388
+//line common/common.gw:373
 		scan(s.Code)
 		scan(s.Tex)
 	}
@@ -324,7 +311,7 @@ func (w *Web) checkNames() []string {
 	return warns
 }
 
-//line common/common.gw:461
+//line common/common.gw:446
 func (w *Web) Resolve(name string) string {
 	name = canonName(name)
 	if !strings.HasSuffix(name, "...") {
@@ -345,7 +332,7 @@ func (w *Web) Resolve(name string) string {
 	return name // unresolved or ambiguous; leave as-is for caller to report
 }
 
-//line common/common.gw:434
+//line common/common.gw:419
 func lineAt(src string, off int) int {
 	if off > len(src) {
 		off = len(src)
@@ -368,7 +355,7 @@ func indexFrom(s, sub string, from int) int {
 	return from + idx
 }
 
-//line common/common.gw:496
+//line common/common.gw:481
 type ctrlKind int
 
 const (
@@ -379,7 +366,7 @@ const (
 	cDefn  // \.{@d}
 	cFormat
 
-//line common/common.gw:505
+//line common/common.gw:490
 )
 
 type ctrl struct {
@@ -392,7 +379,7 @@ type ctrl struct {
 	isFile  bool   // for |cNamed| (\.{@(} vs \.{@<})
 }
 
-//line common/common.gw:522
+//line common/common.gw:507
 func scanStruct(src string, i int) ctrl {
 	n := len(src)
 	for i < n {
@@ -410,7 +397,7 @@ func scanStruct(src string, i int) ctrl {
 			return ctrl{kind: cSection, pos: i, end: i + 2, depth: -1}
 		case c == '*':
 
-//line common/common.gw:613
+//line common/common.gw:598
 			j := i + 2
 			depth := 0
 			if j < n && src[j] == '*' {
@@ -424,7 +411,7 @@ func scanStruct(src string, i int) ctrl {
 			}
 			return ctrl{kind: cSection, pos: i, end: j, depth: depth, starred: true}
 
-//line common/common.gw:539
+//line common/common.gw:524
 		case c == 'c' || c == 'p':
 			return ctrl{kind: cCode, pos: i, end: i + 2}
 		case c == 'd':
@@ -433,7 +420,7 @@ func scanStruct(src string, i int) ctrl {
 			return ctrl{kind: cFormat, pos: i, end: i + 2}
 		case c == '<' || c == '(':
 
-//line common/common.gw:630
+//line common/common.gw:615
 			end := indexFrom(src, "@>", i+2)
 			if end < 0 {
 				return ctrl{kind: cEOF, pos: n, end: n}
@@ -449,7 +436,7 @@ func scanStruct(src string, i int) ctrl {
 			}
 			i = after // a reference, not a definition
 
-//line common/common.gw:547
+//line common/common.gw:532
 		case c == '=' || c == 't' || c == '^' || c == '.' || c == ':' || c == 'q':
 			end := indexFrom(src, "@>", i+2)
 			if end < 0 {
@@ -469,7 +456,7 @@ func scanStruct(src string, i int) ctrl {
 	return ctrl{kind: cEOF, pos: n, end: n}
 }
 
-//line common/common.gw:572
+//line common/common.gw:557
 func findNextSection(src string, i int) ctrl {
 	n := len(src)
 	for i < n {
@@ -487,7 +474,7 @@ func findNextSection(src string, i int) ctrl {
 			return ctrl{kind: cSection, pos: i, end: i + 2, depth: -1}
 		case c == '*':
 
-//line common/common.gw:613
+//line common/common.gw:598
 			j := i + 2
 			depth := 0
 			if j < n && src[j] == '*' {
@@ -501,7 +488,7 @@ func findNextSection(src string, i int) ctrl {
 			}
 			return ctrl{kind: cSection, pos: i, end: j, depth: depth, starred: true}
 
-//line common/common.gw:589
+//line common/common.gw:574
 		case c == '<' || c == '(' || c == '=' || c == 't' || c == '^' || c == '.' || c == ':' || c == 'q':
 			end := indexFrom(src, "@>", i+2)
 			if end < 0 {
@@ -521,7 +508,7 @@ func findNextSection(src string, i int) ctrl {
 	return ctrl{kind: cEOF, pos: n, end: n}
 }
 
-//line common/common.gw:651
+//line common/common.gw:636
 func parse(src string) *Web {
 	w := &Web{}
 	n := len(src)
@@ -552,9 +539,9 @@ func parse(src string) *Web {
 			sec.Title = extractTitle(sec.Tex)
 		}
 
-//line common/common.gw:681
+//line common/common.gw:666
 
-//line common/common.gw:699
+//line common/common.gw:684
 		for ct.kind == cDefn || ct.kind == cFormat {
 			nx := scanStruct(src, ct.end)
 			seg := src[ct.end:nx.pos]
@@ -566,9 +553,9 @@ func parse(src string) *Web {
 			ct = nx
 		}
 
-//line common/common.gw:682
+//line common/common.gw:667
 
-//line common/common.gw:714
+//line common/common.gw:699
 		switch ct.kind {
 		case cCode:
 			sec.HasCode = true
@@ -588,7 +575,7 @@ func parse(src string) *Web {
 			i = ct.pos
 		}
 
-//line common/common.gw:684
+//line common/common.gw:669
 		w.Sections = append(w.Sections, sec)
 		if ct.kind == cEOF && sec.Code == "" {
 			break
@@ -600,7 +587,7 @@ func parse(src string) *Web {
 	return w
 }
 
-//line common/common.gw:735
+//line common/common.gw:720
 func findSectionHeaderEnd(src string, i int) ctrl {
 	n := len(src)
 	j := i + 2
@@ -617,7 +604,7 @@ func findSectionHeaderEnd(src string, i int) ctrl {
 	return ctrl{end: j, depth: depth}
 }
 
-//line common/common.gw:754
+//line common/common.gw:739
 func extractTitle(tex string) string {
 	t := strings.TrimLeft(tex, " \t\n")
 	if i := titleEnd(t); i >= 0 {
@@ -636,7 +623,7 @@ func titleEnd(s string) int {
 	return -1
 }
 
-//line common/common.gw:775
+//line common/common.gw:760
 func (w *Web) scanDiagnostics(src string) []string {
 	var warns []string
 	n := len(src)
@@ -663,7 +650,7 @@ func (w *Web) scanDiagnostics(src string) []string {
 	return warns
 }
 
-//line common/common.gw:803
+//line common/common.gw:788
 func parseFormat(seg string) (Format, bool) {
 	fields := strings.Fields(seg)
 	if len(fields) < 2 {
@@ -672,7 +659,7 @@ func parseFormat(seg string) (Format, bool) {
 	return Format{Original: fields[0], Like: fields[1]}, true
 }
 
-//line common/common.gw:819
+//line common/common.gw:804
 func parseMacro(seg string) []Format {
 	var fs []Format
 	for _, field := range strings.Fields(seg) {
@@ -687,7 +674,7 @@ func parseMacro(seg string) []Format {
 	return fs
 }
 
-//line common/common.gw:838
+//line common/common.gw:823
 func extractLimboFormats(src string) (string, []Format) {
 	var b strings.Builder
 	var formats []Format
@@ -705,7 +692,7 @@ func extractLimboFormats(src string) (string, []Format) {
 			i += 2
 		case 'd', 'f', 's':
 
-//line common/common.gw:887
+//line common/common.gw:872
 			var fs []Format
 			var j int
 			if c == 'd' {
@@ -726,7 +713,7 @@ func extractLimboFormats(src string) (string, []Format) {
 			}
 			i = j
 
-//line common/common.gw:855
+//line common/common.gw:840
 		case 'q':
 			if end := indexFrom(src, "@>", i+2); end < 0 {
 				i = n // unterminated: drop the rest of limbo
@@ -750,7 +737,7 @@ func extractLimboFormats(src string) (string, []Format) {
 	return b.String(), formats
 }
 
-//line common/common.gw:911
+//line common/common.gw:896
 func endOfFormatArgs(src string, p, n int) int {
 	for word := 0; word < 2; word++ {
 		p = skipBlanks(src, p, n)
@@ -768,7 +755,7 @@ func skipBlanks(src string, p, n int) int {
 	return p
 }
 
-//line common/common.gw:937
+//line common/common.gw:922
 type AtomKind int
 
 const (
@@ -788,7 +775,7 @@ type Atom struct {
 	Index byte   // '\.{\^}','\.{.}','\.{:}' for AIndex; '\.{,}' '\.{/}' '\.{|}' '\.{\#}' for |ALayout|
 }
 
-//line common/common.gw:960
+//line common/common.gw:945
 func ScanCode(code string) []Atom {
 	var atoms []Atom
 	var buf strings.Builder
@@ -808,10 +795,10 @@ func ScanCode(code string) []Atom {
 			continue
 		}
 
-//line common/common.gw:990
+//line common/common.gw:975
 		switch d := code[i+1]; d {
 
-//line common/common.gw:1000
+//line common/common.gw:985
 		case '@':
 			buf.WriteByte('@')
 			i += 2
@@ -820,7 +807,7 @@ func ScanCode(code string) []Atom {
 			atoms = append(atoms, Atom{Kind: APaste})
 			i += 2
 
-//line common/common.gw:1013
+//line common/common.gw:998
 		case '<':
 			end := indexFrom(code, "@>", i+2)
 			if end < 0 {
@@ -866,7 +853,7 @@ func ScanCode(code string) []Atom {
 			}
 			i = end + 2 // ignored material
 
-//line common/common.gw:1069
+//line common/common.gw:1054
 		case '%':
 			j := i + 2
 			for j < n && code[j] != '\n' {
@@ -888,16 +875,16 @@ func ScanCode(code string) []Atom {
 		default:
 			i += 2 // unknown \.{@x}: drop it rather than corrupt the output
 
-//line common/common.gw:994
+//line common/common.gw:979
 		}
 
-//line common/common.gw:979
+//line common/common.gw:964
 	}
 	flush()
 	return atoms
 }
 
-//line common/common.gw:1110
+//line common/common.gw:1095
 type change struct {
 	match    []string // lines to find in the master source
 	repl     []string // lines to substitute for them
@@ -918,7 +905,7 @@ func (l srcLoc) String() string {
 	return fmt.Sprintf("%s:%d", l.file, l.line)
 }
 
-//line common/common.gw:1133
+//line common/common.gw:1118
 func isChangeCtrl(line string, c byte) bool {
 	return len(line) >= 2 && line[0] == '@' && line[1] == c
 }
@@ -931,7 +918,7 @@ func sameLine(a, b string) bool {
 	return strings.TrimRight(a, " \t") == strings.TrimRight(b, " \t")
 }
 
-//line common/common.gw:1148
+//line common/common.gw:1133
 func parseChangeFile(src string) ([]change, error) {
 	lines := splitLines(src)
 	var changes []change
@@ -944,7 +931,7 @@ func parseChangeFile(src string) ([]change, error) {
 		c := change{line: i + 1}
 		i++
 
-//line common/common.gw:1173
+//line common/common.gw:1158
 		for i < n && !isChangeCtrl(lines[i], 'y') {
 			if isChangeCtrl(lines[i], 'x') || isChangeCtrl(lines[i], 'z') {
 				return nil, fmt.Errorf("change file line %d: expected @y to close the @x match part", c.line)
@@ -958,9 +945,9 @@ func parseChangeFile(src string) ([]change, error) {
 		i++ // skip \.{@y}
 		c.replLine = i + 1
 
-//line common/common.gw:1160
+//line common/common.gw:1145
 
-//line common/common.gw:1189
+//line common/common.gw:1174
 		for i < n && !isChangeCtrl(lines[i], 'z') {
 			if isChangeCtrl(lines[i], 'x') || isChangeCtrl(lines[i], 'y') {
 				return nil, fmt.Errorf("change file line %d: expected @z to close the change", c.line)
@@ -973,7 +960,7 @@ func parseChangeFile(src string) ([]change, error) {
 		}
 		i++ // skip \.{@z}
 
-//line common/common.gw:1161
+//line common/common.gw:1146
 		if len(c.match) == 0 {
 			return nil, fmt.Errorf("change file line %d: the @x match part is empty", c.line)
 		}
@@ -982,7 +969,7 @@ func parseChangeFile(src string) ([]change, error) {
 	return changes, nil
 }
 
-//line common/common.gw:1203
+//line common/common.gw:1188
 func applyChanges(src string, changes []change, chFile string) (string, error) {
 	out, _, err := applyChangesMapped(splitLines(src), nil, changes, chFile)
 	if err != nil {
@@ -991,7 +978,7 @@ func applyChanges(src string, changes []change, chFile string) (string, error) {
 	return strings.Join(out, "\n"), nil
 }
 
-//line common/common.gw:1216
+//line common/common.gw:1201
 func applyChangesMapped(master []string, locs []srcLoc, changes []change, chFile string) (
 	[]string, []srcLoc, error,
 ) {
@@ -1029,7 +1016,7 @@ func applyChangesMapped(master []string, locs []srcLoc, changes []change, chFile
 	return out, outLocs, nil
 }
 
-//line common/common.gw:1256
+//line common/common.gw:1241
 func blockMatches(master []string, at int, match []string) bool {
 	if at+len(match) > len(master) {
 		return false
