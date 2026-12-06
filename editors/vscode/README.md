@@ -1,9 +1,8 @@
 # GWEB language support for VS Code
 
 Language support for [GWEB](https://github.com/sjnam/gweb) literate-programming
-files (`.gw` — and older `.w` webs — and change files `.ch`): syntax
-highlighting, plus real IDE features in the Go code parts, borrowed from your
-installed Go extension.
+files (`.gw` webs and their `.ch` change files): syntax highlighting, plus real
+IDE features in the Go code parts, borrowed from your installed Go extension.
 
 ## Features
 
@@ -100,8 +99,8 @@ copy is only picked up after a **full restart** of VS Code, and is easy to
 leave stale — prefer the VSIX above.
 
 ```sh
-cp -r editors/vscode ~/.vscode/extensions/gweb-0.3.0   # macOS / Linux
-# Windows: %USERPROFILE%\.vscode\extensions\gweb-0.3.0
+cp -r editors/vscode ~/.vscode/extensions/gweb-0.4.1   # macOS / Linux
+# Windows: %USERPROFILE%\.vscode\extensions\gweb-0.4.1
 ```
 
 If things work in one project but not another, you most likely have a stale

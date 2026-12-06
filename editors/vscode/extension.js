@@ -336,7 +336,7 @@ const running = new Set();
 function tangle(document, force) {
   if (document.languageId !== 'gweb') return;
   const wPath = document.uri.fsPath;
-  if (!/\.g?w$/.test(wPath)) return; // a web (.gw, or an old-style .w); change files are not tangled
+  if (!/\.gw$/.test(wPath)) return; // a web; change files are not tangled
   if (!force) {
     const cfg = vscode.workspace.getConfiguration('gweb');
     if (!cfg.get('tangleOnSave')) return;
