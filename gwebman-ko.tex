@@ -403,8 +403,9 @@ luatex foo.tex
 쓰고 싶으면 그 파일 하나만 고치면 된다. 글꼴은
 \pdfURL{noto-cjk 릴리즈}{https://github.com/notofonts/noto-cjk/releases}에서 이름이
 \cw{CJKkr}로 끝나는 묶음을 받는다. 더 작은 \cw{NotoSerifKR}와 \cw{NotoSansKR}는
-글꼴 이름이 달라서 \cw{luatex}이 찾지 못하므로 쓸 수 없다. 예제 \cw{rps}는 이렇게 만든 완전한
-웹이다. 그리고 다른 언어를 지원하려면 \cw{kotexgweb.tex}를 본보기로 삼아 베끼면
+글꼴 이름이 달라서 \cw{luatex}이 찾지 못하므로 쓸 수 없다.
+\pdfURL{gweb-examples}{https://github.com/sjnam/gweb-examples}의 웹들이 모두
+이렇게 만들어졌다. 그리고 다른 언어를 지원하려면 \cw{kotexgweb.tex}를 본보기로 삼아 베끼면
 된다.
 
 \chapter{프로그램 실행하기}
@@ -506,12 +507,11 @@ Useful?}에서 다룬 고전적인 ``장난감 문제''로, $\sqrt1,\ldots,\sqrt
 누적 합을 비튼 기법이 문제를 직선 무리의 위 포락선으로 바꾸고, 이것을
 {\sl Li Chao 트리\/}로 $O(n\log n)$에 푼다.
 
-\bull \cw{rps.gw}---커피 내기로 위장한 한국어 문학적 수필. $N$명이 가위바위보로
+\bull \cw{rps.gw}---커피 내기로 위장한 문학적 수필. $N$명이 가위바위보로
 누가 낼지 정하려면 몇 판이 걸리고, 가장 빨리 끝내려면 어떻게 무리를 나눠야
 할까? 정확한 유리수로 \cw{math/big}을 써서 풀어 나간다. 기댓값 점화식, 정수
-분할 전수 탐색, 100명을 위한 재귀 전략, 네 명씩 묶는 것이 최적이라는 증명,
-볼록성 확인이 들어 있고, 짝이 되는 \cw{rps\_test.go}도 있다. 엔진 \cw{luatex}과
-\cw{kotexgweb.tex}로 짠다({\it 다른 언어로 짜기\/} 참고).
+분할 전수 탐색, 100명을 위한 재귀 전략, 네 명씩 묶는 것이 최적이라는 증명이
+들어 있고, 짝이 되는 \cw{rps\_test.go}도 있다.
 
 \bull \cw{seq.gw}---아주 작은 지연 수열 라이브러리(무한한 피보나치 수 위의
 \cw{Map}, \cw{Filter}, \cw{Take}). \CEE/에는 짝이 없는 \GO/의 기능을 뽐낸다.

@@ -405,7 +405,8 @@ typefaces. Take the fonts from the
 \pdfURL{noto-cjk releases}{https://github.com/notofonts/noto-cjk/releases}, in the
 packages whose names end in \cw{CJKkr}. The smaller \cw{NotoSerifKR} and
 \cw{NotoSansKR} will not do: their fonts go by other names, so \cw{luatex} does not
-find them. The \cw{rps} example is a complete web built this
+find them. The webs of
+\pdfURL{gweb-examples}{https://github.com/sjnam/gweb-examples} are all built this
 way, and \cw{kotexgweb.tex} is the file to copy as a model for a language of
 your own.
 
@@ -509,14 +510,12 @@ sum over all subarrays. The identity ${\rm value} = (S^2-Q)/2$ and a prefix-sum
 twist turn it into the upper envelope of a family of lines, solved with a
 {\sl Li Chao tree\/} in $O(n\log n)$;
 
-\bull \cw{rps.gw}---a Korean literate essay disguised as a coffee bet: how many
+\bull \cw{rps.gw}---a literate essay disguised as a coffee bet: how many
 rounds of rock--paper--scissors does it take $N$ players to settle who pays,
 and how should they split into groups to finish fastest? Worked out in exact
 rationals with \cw{math/big}---expected-value recurrences, a full search over
-integer partitions, a recursive strategy for 100 players, a proof that groups
-of four are optimal, and a convexity check---with a companion
-\cw{rps\_test.go}; woven with \cw{luatex} and \cw{kotexgweb.tex} (see {\it Weaving
-in another language\/});
+integer partitions, a recursive strategy for 100 players, and a proof that groups
+of four are optimal---with a companion \cw{rps\_test.go};
 
 \bull \cw{seq.gw}---a tiny lazy-sequence library (\cw{Map}, \cw{Filter},
 \cw{Take} over infinite Fibonacci numbers), showing off the \GO/ features
