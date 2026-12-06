@@ -1,7 +1,6 @@
 # GWEB — Literate programming for Go
 
 [![CI](https://github.com/sjnam/gweb/actions/workflows/ci.yml/badge.svg)](https://github.com/sjnam/gweb/actions/workflows/ci.yml)
-[![License: Unlicense](https://img.shields.io/badge/license-Unlicense-blue.svg)](LICENSE)
 
 **GWEB** is a [literate programming](https://www-cs-faculty.stanford.edu/~knuth/lp.html)
 system for Go, modeled closely on Donald Knuth and Silvio Levy's **CWEB**. You write
@@ -50,7 +49,9 @@ and [Noto Sans Mono CJK KR][noto-mono].
 * **Manual** — [gwebman.tex](gwebman.tex) (`make manual`), or in Korean
   [gwebman-ko.tex](gwebman-ko.tex) (`make manual-ko`)
 * **File format** — [format.md](format.md), every control code
-* **Editor support** — [editors/vscode](editors/vscode), a VS Code extension
+* **Editor support** — [editors/vscode](editors/vscode), a VS Code extension;
+  [editors/emacs](editors/emacs), an Emacs mode; [editors/vim](editors/vim), a Vim
+  and Neovim plugin
 
 ## Examples and related projects
 
@@ -85,4 +86,4 @@ is generated, not committed.
 
 ## License
 
-Public domain, under [the Unlicense](LICENSE).
+Public domain

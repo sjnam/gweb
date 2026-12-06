@@ -472,6 +472,13 @@ To use it, install the \cw{.vsix} from the
 view $\to$ {\it Install from VSIX\dots\/}), then fully relaunch. See
 \cw{editors/vscode/README.md} for details.
 
+Emacs and Vim get the same: \cw{gweb-mode} under \cw{editors/emacs}, and a
+Vim and Neovim plugin under \cw{editors/vim}. Neither needs an LSP client: they
+map a position through the same \cw{//line} table and ask \cw{gopls
+definition} on the command line. In Emacs, {\tt M-.} and {\tt M-?} work through
+xref; in Vim, {\tt CTRL-]} works through the \cw{tagfunc} option, and {\tt K} shows what
+\cw{gopls} says. See the \cw{README.md} in each directory.
+
 \chapter{Mini-indexes: GTWILL}
 \noindent \.{CWEB} has a sister program, Knuth's \.{CTWILL}, which typeset his
 literate programs as books---{\it The Stanford GraphBase\/} and {\it MMIXware\/}

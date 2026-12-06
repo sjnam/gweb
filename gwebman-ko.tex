@@ -469,6 +469,14 @@ tangle하기가 더해진다.
 \cw{.vsix}를 받아 설치하고(확장 보기 $\to$ {\it Install from VSIX\dots\/}),
 편집기를 완전히 다시 띄운다. 자세한 것은 \cw{editors/vscode/README.md}를 본다.
 
+Emacs와 Vim에서도 같은 것을 쓸 수 있다. \cw{editors/emacs} 아래에
+\cw{gweb-mode}가 있고, \cw{editors/vim} 아래에 Vim과 Neovim 플러그인이 있다.
+둘 다 LSP 클라이언트가 필요 없다. 같은 \cw{//line} 표로 위치를 옮긴 다음 명령줄의
+\cw{gopls definition}에게 묻기 때문이다. Emacs에서는 xref를 거쳐 {\tt M-.}과
+{\tt M-?}가 동작하고, Vim에서는 \cw{tagfunc} 옵션을 거쳐 {\tt CTRL-]}가 동작하며
+{\tt K}는 \cw{gopls}가 하는 말을 보여 준다. 자세한 것은 각 디렉터리의
+\cw{README.md}를 본다.
+
 \chapter{미니 색인: GTWILL}
 \noindent \.{CWEB}에는 자매 프로그램으로 커누스의 \.{CTWILL}이 있다. 그는 이것으로
 {\it The Stanford GraphBase\/}와 {\it MMIXware\/} 같은 자신의 문학적 프로그램을
