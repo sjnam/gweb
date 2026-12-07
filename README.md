@@ -59,9 +59,8 @@ Small examples are in [examples/](examples). Larger work, mostly Knuth's program
 translated into Go with Korean commentary:
 
 * [gweb-examples](https://github.com/sjnam/gweb-examples) — some forty literate programs
-* [tex-the-program](https://github.com/sjnam/tex-the-program) — *TeX: The Program*
-* [metafont-the-program](https://github.com/sjnam/metafont-the-program) —
-  *METAFONT: The Program*
+* [go-tex](https://github.com/sjnam/go-tex) — *TeX: The Program*
+* [go-mf](https://github.com/sjnam/go-mf) — *METAFONT: The Program*
 * [go-mmix](https://github.com/sjnam/go-mmix) — MMIXware
 * [go-sgb](https://github.com/sjnam/go-sgb) — the Stanford GraphBase
 * [go-advent](https://github.com/sjnam/go-advent) — Colossal Cave Adventure, playable in
