@@ -125,6 +125,7 @@ install-tools: generate
 example: build
 	$(MAKE) -C examples NAME=floyd
 	$(MAKE) -C examples NAME=pairsums
+	$(MAKE) -C examples NAME=prjeuler152
 	$(MAKE) -C examples NAME=rps
 	$(MAKE) -C examples NAME=seq
 	$(MAKE) -C examples NAME=sham

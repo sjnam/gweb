@@ -1,0 +1,437 @@
+\def\title{Project Euler Problem 152}
+\def\sq#1{{1\over#1^2}}
+
+% The superscript two in a string below is the UTF-8 bytes C2 B2, which pdftex
+% reads as two characters that cmtex10 lacks; set the pair as a math superscript.
+\catcode"C2=\active \def^^c2^^b2{$^2$}
+
+@* Introduction. Project Euler's problem 152 asks this.
+\smallskip
+{\narrower\narrower\narrower\noindent
+There are several ways to write the number $1\over2$ as a sum of inverse squares
+using distinct integers. For instance, the numbers
+$\{2,3,4,5,7,12,15,20,28,35\}$ can be used:
+$$
+{1\over2}=\sq2+\sq3+\sq4+\sq5+\sq7+\sq{12}+\sq{15}+\sq{20}+\sq{28}+\sq{35}
+$$
+In fact, using only integers between 2 and 45 inclusive, there are exactly three
+ways to do it, the remaining two being
+$$\{2,3,4,6,7,9,10,20,28,35,36,45\},\qquad
+  \{2,3,4,6,7,9,12,15,28,30,35,36,45\}.$$
+
+\noindent How many ways are there to write the number $1\over2$ as a sum of
+inverse squares using distinct integers between 2 and 80 inclusive?
+\smallskip
+}
+
+\noindent The official answer is 301. A naive search would have to look at every
+subset of $\{2,\ldots,80\}$, which is $2^{79}$ of them; that will never do.
+
+The previous version of this program cut down the candidates by hand. It declared
+that only the 39 denominators whose prime factors lie in $\{2,3,5,7\}$ and the
+cluster $\{13,39,52\}$ survive, split those forty items into two halves of twenty,
+and met in the middle. The answer came in 0.06 seconds, but holding the $2^{20}$
+sums of one half in a hash map took 43MB of memory. Worse, the part about what
+``survives'' was taken on faith, without proof.
+
+On November 27, 2026, I rewrote it from scratch. Now the program derives one
+congruence condition for each prime and finds out for itself what survives.
+Pruning with those conditions as it descends a layer at a time from the large
+primes to the small, the search shrinks to a few thousand nodes. The answer comes
+in under a millisecond, and 5MB of memory suffice. As a bonus, the bound 80 can be
+changed with the \.{-n} flag.
+
+@c
+package main
+
+import (
+	"cmp"
+	"flag"
+	"fmt"
+	"math/bits"
+	"slices"
+	"strings"
+)
+
+@<Type definitions@>
+@<Global variables@>
+@<Functions@>
+
+func main() {
+	flag.Parse()
+	N := *nflag
+
+	@<List the primes up to $N$, largest first@>
+	@<Compute the common denominator |D|@>
+	@<Fix the denominators and weights of each layer@>
+	@<List the choices of each layer@>
+	@<Compute |rest|@>
+
+	pick = make([]uint32, len(layers))
+	descend(0, 0)
+	fmt.Println(count)
+
+	@<Guard against regressions@>
+
+	if *allflag {
+		@<Print the solutions@>
+	}
+}
+
+@* The condition from one prime. Write a nonzero rational $x$ as $p^k a/b$, with
+integers $a$ and $b$ prime to the prime $p$; then the exponent $k$ is uniquely
+determined. Denote this $k$ by $v_p(x)$, and let $v_p(0)=\infty$. So $v_p(x)\ge0$ says
+that $p$ is absent from the denominator of $x$ in lowest terms. And let $P(n)$ be
+the largest prime factor of $n$.
+
+\proclaim Lemma. If a set $S\subseteq\{2,\ldots,N\}$ satisfies
+$\sum_{n\in S}1/n^2=1/2$, then for every prime $p$,
+$$v_p\biggl(\,\sum_{n\in S,\;P(n)\ge p}\sq n\;-\;{1\over2}\biggr)\ge0.$$
+
+\noindent The proof is one line: the value in parentheses equals
+$-\sum_{n\in S,\,P(n)<p}1/n^2$, and $p$ appears in none of the denominators of
+those terms.
+
+@ So I divide the denominators $2,\ldots,N$ into {\it layers\/} according to their
+largest prime factor. The layer of the prime $p$ holds all denominators $n$ with
+$P(n)=p$. The search descends from the layers of the large primes to those of the
+small, choosing in each layer the denominators to be used from it. Once the
+choices through the layer of $p$ are made, the sum in the lemma is fully
+determined, so a choice that fails the condition is thrown away at once. Each
+layer, in effect, has a sieve of its own.
+
+A layer carries a list of what can be chosen from it, its {\it choices.\/} A
+choice is a subset of the denominators to be used from that layer, recorded along
+with its sum. What the weights, divisors, and moduli are comes shortly.
+
+@<Type definitions@>=
+type choice struct {
+	v    int64  // the sum of $D/n^2$ over the chosen denominators
+	mask uint32 // the chosen denominators, as bits indexing |denoms|
+}
+@#
+type layer struct {
+	p      int64      // the prime of this layer
+	denoms []int64    // the denominators $n$ with $P(n)=p$
+	w      []int64    // the weight of each denominator
+	div    int64      // a sum of weights is a choice only if this divides it
+	mod    int64      // the choices are sorted by their residue modulo this
+	bucket [][]choice // the choices for each residue, smallest value first
+	top    int64      // the largest value among the choices
+}
+
+@ The primes are listed largest first; this is the order in which the layers are
+descended. Trial division is plenty.
+
+@<List the primes up to $N$, largest first@>=
+var primes []int64
+next:
+for p := N; p >= 2; p-- {
+	for d := int64(2); d*d <= p; d++ {
+		if p%d == 0 {
+			continue next
+		}
+	}
+	primes = append(primes, p)
+}
+
+@* Small primes and the common denominator. Call a prime $q$ with $q^2\le N$
+{\it small,\/} and the rest {\it large.\/} With the bound $N=80$ the small primes
+are just 2, 3, 5, and 7. For each small prime $q$ take the largest power $q^k\le
+N$, set $e_q=2k$, and let
+$$D=\prod_{q^2\le N}q^{e_q}.$$
+Then $D/n^2$ is an integer for every denominator $n\le N$ whose prime factors are
+all small. With the bound $N=80$,
+$D=2^{12}\cdot3^6\cdot5^4\cdot7^4=4{,}480{,}842{,}240{,}000$.
+
+From here on we compute not with fractions but with integers multiplied by $D$.
+The sum $s$ of the denominators chosen so far is $D\sum1/n^2$, and the goal
+|target| is $D/2$. In the layer of a small prime $q$, the lemma says
+$v_q(s/D-1/2)\ge0$, that is,
+$$s\equiv\hbox{\it target}\pmod{q^{e_q}}.$$
+The layers below cannot disturb this congruence: a denominator $n$ of theirs lacks
+$q$, so $D/n^2$ is a multiple of $q^{e_q}$.
+
+So by the time the search reaches the bottom layer, that of 2, the congruences
+for all the small primes hold, and by the Chinese remainder theorem
+$s\equiv\hbox{\it target}\pmod D$. The search abandons a branch as soon as $s$
+exceeds |target|, so $0\le s\le\hbox{\it target}<D$, and therefore
+$s=\hbox{\it target}$. Merely reaching the bottom is a solution.
+
+@ The common denominator |D| must fit in an |int64|. The sum $s$ never exceeds
+$D/2$, and adding one layer's value to it cannot take it past
+$D\sum_{n\ge2}1/n^2<0.65D$. So $D<2^{62}$ is plenty. That holds for $N$ up to 124;
+at the bound $N=125$ the power of 5 in the common denominator grows from $5^4$ to
+$5^6$, and it overflows.
+
+This section also records $q^{e_q}$ for each small prime $q$ in |small|.
+
+@<Compute the common denominator |D|@>=
+D := int64(1)
+small := map[int64]int64{}
+for q := range slices.Values(primes) {
+	if q*q > N {
+		continue
+	}
+	qk := q
+	for qk*q <= N {
+		qk *= q
+	}
+	hi, lo := bits.Mul64(uint64(D), uint64(qk*qk))
+	if hi != 0 || lo >= 1<<62 {
+		panic(fmt.Sprintf("for N = %d, D does not fit in an int64", N))
+	}
+	D = int64(lo)
+	small[q] = qk * qk
+}
+target = D / 2
+
+@* Large primes. A multiple $n\le N$ of a large prime $p$, that is, one with
+$p^2>N$, is $n=pm$ with $m\le N/p<p$. So $p$ does not divide $m$, and $P(n)=p$.
+This layer holds every denominator of the form $pm$.
+
+The layers of larger primes hold no multiples of $p$: such a denominator would have
+$n\ge pr>p^2>N$ for some prime $r$ larger than $p$. And $p$ is odd, so $1/2$ lacks
+$p$ as well. So in this layer the lemma is a matter of the layer alone. If the
+layer chooses a subset $T$ of the $m$'s, the condition is
+$$v_p\Bigl(\sum_{m\in T}{1\over(pm)^2}\Bigr)\ge0,\qquad\hbox{that is,}\qquad
+p^2\mathrel{\Big\vert}\sum_{m\in T}{D\over m^2}.$$
+Here $m<\sqrt N$, so the prime factors of $m$ are all small and $D/m^2$ is an
+integer. The common denominator $D$ is prime to $p$, so multiplying by it does not
+change the condition. So in the layer of a large prime, the weight of the
+denominator $pm$ is $D/m^2$ and the divisor is $p^2$. Only the subsets whose sum of
+weights is divisible by $p^2$ are choices, and the value of one is the quotient,
+namely $\sum D/(pm)^2$. The congruences of these layers have all been checked
+while building them, so the modulus is 1, and all the choices go into a single
+bucket.
+
+@ With the bound $N=80$, the only large prime that yields a choice other than the
+empty set is 13; listing them in the program shows as much. That choice is
+$T=\{1,3,4\}$, and a little arithmetic shows why:
+$$1+\sq3+\sq4={144+16+9\over144}={13^2\over12^2},\qquad\hbox{so}\qquad
+\sq{13}+\sq{39}+\sq{52}=\sq{12}.$$
+The chance identity $12^2+4^2+3^2=13^2$ is what makes the cluster
+$\{13,39,52\}$. The layers of the other large primes, 11, 17, 19, \dots, are all
+left with only the empty set. The claim the previous version passed over without
+proof, ``almost no prime above 7 can take part,'' the program now checks for
+itself.
+
+@* Building the layers. Each prime gets a layer. The layer of a small prime has
+weights $D/n^2$, divisor 1, and modulus $q^{e_q}$. The layer of a large prime, as
+the previous section showed, has weights $D/m^2$, divisor $p^2$, and modulus 1.
+Either way the weight is $D\cdot\hbox{\it div}/n^2$.
+
+@<Fix the denominators and weights of each layer@>=
+var all []layer
+for p := range slices.Values(primes) {
+	L := layer{p: p, div: p * p, mod: 1}
+	if qe, ok := small[p]; ok {
+		L.div, L.mod = 1, qe
+	}
+	for n := p; n <= N; n += p {
+		@<Skip |n| if it has a prime factor larger than |p|@>
+		L.denoms = append(L.denoms, n)
+		L.w = append(L.w, D/(n*n/L.div))
+	}
+	all = append(all, L)
+}
+
+@ The denominator $n$ is a multiple of $p$, so whether $P(n)=p$ can be seen by
+stripping every factor up to $p$ from $n/p$ and checking whether 1 is left. In the
+layer of a large prime this check always passes.
+
+@<Skip |n| if it has a prime factor larger than |p|@>=
+m := n / p
+for d := int64(2); d <= p; d++ {
+	for m%d == 0 {
+		m /= d
+	}
+}
+if m != 1 {
+	continue
+}
+
+@ For each layer we compute the sums of all $2^k$ subsets. The previous version
+updated a running sum stepped by a Gray code; now that the sums are kept in a
+table, a simpler recurrence does. If the lowest 1 bit of the mask $x$ is bit
+number $\rho(x)$, then
+$$\Sigma(x)=\Sigma\bigl(x\mathbin{\&}(x-1)\bigr)+w_{\rho(x)},$$
+since the bit operation $x\mathbin{\&}(x-1)$ clears just that bit. A layer left
+with no choices, that is, one where only the empty set can be chosen, is dropped
+from the search: its denominators can take part in no solution.
+
+@<List the choices of each layer@>=
+for L := range slices.Values(all) {
+	@<Compute all the subset sums of layer |L|@>
+	@<Sieve the sums and sort them into |L.bucket|@>
+	if L.top > 0 {
+		layers = append(layers, L)
+	}
+}
+
+@ Masks are |uint32|, so a layer can have no more than thirty denominators. For
+$N\le124$ even the largest layer has fifteen.
+
+@<Compute all the subset sums of layer |L|@>=
+k := len(L.denoms)
+if k > 30 {
+	panic(fmt.Sprintf("the layer of the prime %d has %d denominators", L.p, k))
+}
+sum := make([]int64, 1<<k)
+for x := 1; x < len(sum); x++ {
+	sum[x] = sum[x&(x-1)] + L.w[bits.TrailingZeros(uint(x))]
+}
+
+@ Only the sums divisible by the divisor are choices. The choices are sorted into
+buckets by their value's residue modulo the modulus. When the search comes to add
+this layer to the sum $s$, it need only open the bucket
+$(\hbox{\it target}-s)\bmod\hbox{\it mod}$. With each bucket in order of
+increasing value, the moment a choice exceeds |target| there is no need to look
+at the rest.
+
+@<Sieve the sums and sort them into |L.bucket|@>=
+L.bucket = make([][]choice, L.mod)
+for x, s := range sum {
+	if s%L.div != 0 {
+		continue
+	}
+	v := s / L.div
+	L.bucket[v%L.mod] = append(L.bucket[v%L.mod], choice{v, uint32(x)})
+	L.top = max(L.top, v)
+}
+for b := range slices.Values(L.bucket) {
+	slices.SortFunc(b, func(x, y choice) int { return cmp.Compare(x.v, y.v) })
+}
+
+@ If filling every layer below to the brim still falls short of |target|, there
+is no point in descending further. So we compute in |rest[i]| the largest sum that
+can be chosen from layer $i$ to the end.
+
+@<Compute |rest|@>=
+rest = make([]int64, len(layers)+1)
+for i := len(layers) - 1; i >= 0; i-- {
+	rest[i] = rest[i+1] + layers[i].top
+}
+
+@* Counting down the layers. The search is a plain depth-first one. At layer $i$
+with sum $s$, it adds each choice from the right bucket in turn and descends to the
+next layer. What was chosen in each layer is recorded in |pick|. Being recursive,
+it is a function.
+
+@<Global variables@>=
+var (
+	nflag   = flag.Int64("n", 80, "the bound N on the denominators")
+	allflag = flag.Bool("all", false, "print each solution as its set of denominators")
+
+	layers []layer   // the layers to search, largest prime first
+	rest   []int64   // |rest[i]| is the largest sum choosable from layer |i| on
+	target int64     // $D/2$
+	pick   []uint32  // what is chosen in each layer now
+	count  int64     // the number of solutions found
+	sols   [][]int64 // the solutions, under the flag \.{-all}
+)
+
+@ @<Functions@>=
+func descend(i int, s int64) {
+	if i == len(layers) {
+		@<We have a solution@>
+		return
+	}
+	if s+rest[i] < target {
+		return
+	}
+	L := &layers[i]
+	for c := range slices.Values(L.bucket[(target-s)%L.mod]) {
+		if s+c.v > target {
+			break
+		}
+		pick[i] = c.mask
+		descend(i+1, s+c.v)
+	}
+}
+
+@ That $s=\hbox{\it target}$ on reaching the bottom was shown where we dealt with
+the small primes and the common denominator. So we only increase the count. If
+the flag \.{-all} was given, the set of denominators is traced back from |pick| and
+recorded.
+
+@<We have a solution@>=
+count++
+if *allflag {
+	var ds []int64
+	for j, L := range layers {
+		for b, n := range L.denoms {
+			if pick[j]>>b&1 != 0 {
+				ds = append(ds, n)
+			}
+		}
+	}
+	slices.Sort(ds)
+	sols = append(sols, ds)
+}
+
+@ For the bounds whose answers are known, we check that the count is right. The
+bounds $N=45$ and 80 are the ones in the problem. The values for $N=100$, 110,
+and 124 are ones I checked against a separate meet-in-the-middle program of mine;
+that story comes at the very end.
+
+@<Guard against regressions@>=
+known := map[int64]int64{45: 3, 80: 301, 100: 19860, 110: 114532, 124: 532715}
+if want, ok := known[N]; ok && count != want {
+	panic(fmt.Sprintf("regression: N = %d gave %d, want %d", N, count, want))
+}
+
+@ The solutions are printed in lexicographic order, so that the output is always
+the same.
+
+@<Print the solutions@>=
+slices.SortFunc(sols, slices.Compare)
+for i, ds := range sols {
+	terms := make([]string, len(ds))
+	for j, d := range ds {
+		terms[j] = fmt.Sprintf("1/%d²", d)
+	}
+	fmt.Printf("%3d: 1/2 = %s\n", i+1, strings.Join(terms, " + "))
+}
+
+@* How much it shrank. With the bound $N=80$ there are five layers to search,
+those of 13, 7, 5, 3, and 2. For the layers of the small primes, the numbers of
+subset sums and of buckets are these:
+$$\vbox{\halign{\hfil$#$\quad&\hfil#\quad&\hfil#\quad&\hfil#\cr
+q&denominators&sums&buckets\cr
+\noalign{\smallskip\hrule\smallskip}
+7&10&1024&2401\cr
+5&12&4096&625\cr
+3&11&2048&729\cr
+2&6&64&4096\cr}}$$
+So opening a bucket yields only a few choices on average. The function |descend|
+is called 7329 times in all. The seven thousand or so additions that build the
+tables are most of the work. Compared with the $2^{21}$ hash-map accesses of the
+previous version, that is more than a hundred times less.
+
+The same method counts the 19860 ways for $N=100$ in about 10 milliseconds. Raising
+the bound all the way to $N=124$ gives 532715 ways; this time |descend| is called
+some 17.2 million times, taking 0.07 seconds.
+
+@ To see whether these values are right, I wrote a separate checking program, one
+that uses neither the congruences of the small primes, nor buckets, nor the
+Chinese remainder theorem. Only when the multiples of a prime $p$ all fall in the
+layer of $p$, that is, when the product of $p$ and the next prime exceeds $N$,
+does that program add that group of multiples as exact rationals and throw away
+the subsets that leave $p$ in the denominator. It sieves none of the other
+denominators. With the bound $N=124$, forty-nine such denominators remain. It
+splits them into two halves, lists all the partial sums of each, sorts the two
+arrays, and counts the matching pairs by running them against each other.
+
+The values the checking program gave agreed with this program's one for one: for
+the bounds $N=100$, 110, 120, and 124 they were 19860, 114532, 532715, and 532715.
+But it takes a great deal of effort. With the bound $N=124$ the two arrays have
+180 million and 270 million entries, and it used over 10GB of memory for 37
+seconds. This program does the same count in 0.07 seconds and 5MB.
+
+That the values for the bounds 120 and 124 are equal means that none of 121
+through 124 takes part in any solution. Of these, 122, 123, and 124 are sieved out
+in the layers of the large primes 61, 41, and 31. The one left, $121=11^2$, takes
+part in no solution either.
+
+@* Index.

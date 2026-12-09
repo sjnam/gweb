@@ -502,7 +502,7 @@ The larger projects listed with the examples below use it for their book
 editions (\cw{make twill}).
 
 \chapter{The bundled examples}
-The \cw{examples/} directory holds eight worked webs, from simple to rich; \cw{make
+The \cw{examples/} directory holds nine worked webs, from simple to rich; \cw{make
 example} tangles and weaves them all, or \cw{make -C examples NAME=wc} just one:
 
 \bull \cw{floyd.gw}---Floyd's partition problem, the classic ``toy problem''
@@ -515,6 +515,13 @@ summation, and a \cw{math/big} verification);
 sum over all subarrays. The identity ${\rm value} = (S^2-Q)/2$ and a prefix-sum
 twist turn it into the upper envelope of a family of lines, solved with a
 {\sl Li Chao tree\/} in $O(n\log n)$;
+
+\bull \cw{prjeuler152.gw}---Project Euler's problem 152: in how many ways can
+$1/2$ be written as a sum of inverse squares of distinct integers from 2 to 80?
+Each prime yields a congruence condition; the denominators are sorted into layers
+by their largest prime factor, and a depth-first search down the layers, sieving
+at each, counts all 301 in under a millisecond (and, with \cw{-n}, goes up to
+$N=124$);
 
 \bull \cw{rps.gw}---a literate essay disguised as a coffee bet: how many
 rounds of rock--paper--scissors does it take $N$ players to settle who pays,
