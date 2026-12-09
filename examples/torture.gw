@@ -32,6 +32,8 @@ func main(){
     x1, x2 = x2, x1
 fw:=NewFenwick(10)
 
+if x1 == 0 @<add two@>
+
 const MaxInt = 23
 fw.Add(1,5)
 fw.Add(2,@,5)
@@ -41,6 +43,11 @@ fw.Add(8,                    4)
 
 fmt.Println(fw.Sum                (5))
 fmt.Println              (fw.RangeSum(3,8))
+}
+
+@ @<add two@>=
+{
+	_ = x1 + x2
 }
 
 @ @<Type...@>=
