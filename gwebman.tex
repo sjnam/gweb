@@ -507,9 +507,10 @@ example} tangles and weaves them all, or \cw{make -C examples NAME=wc} just one:
 
 \bull \cw{floyd.gw}---Floyd's partition problem, the classic ``toy problem''
 Knuth discusses in {\it Are Toy Problems Useful?}: partition
-$\sqrt1,\ldots,\sqrt{50}$ into two nearly-equal halves. A worked literate
-solution (meet-in-the-middle search, Gray-code enumeration, compensated
-summation, and a \cw{math/big} verification);
+$\sqrt1,\ldots,\sqrt{50}$ into two nearly-equal halves. Grouping the roots by
+their squarefree parts, summing exactly in fixed point modulo~1, and meeting in
+the middle with two sorted tables, it sweeps every subset in a tenth of a second,
+proves its answer optimal, and finds that eight partitions tie for best;
 
 \bull \cw{pairsums.gw}---HackerRank's {\it Pair Sums\/}: the largest pair-product
 sum over all subarrays. The identity ${\rm value} = (S^2-Q)/2$ and a prefix-sum

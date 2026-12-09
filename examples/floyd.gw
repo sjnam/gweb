@@ -1,11 +1,12 @@
 \def\title{Floyd's Partition Problem}
-\datethis
 
 @* Introduction.
 In the fall of 1972, Bob Floyd posed the following ``toy problem'' to the
-first-year students in Stanford's Ph.D. program, and Donald~E. Knuth later
-discussed it in his essay {\it Are Toy Problems Useful?\/} (reprinted in {\sl
-Selected Papers on Computer Science,\/} 1996):
+first-year students in Stanford's Ph.D. program. Knuth discussed it in his essay
+``Are Toy Problems Useful?'', which appears as Chapter~10 of {\sl Selected Papers
+on Computer Science\/} (1996).
+@^Floyd, Robert W.@>
+@^Knuth, Donald Ervin@>
 
 \smallskip
 {\narrower\narrower\noindent
@@ -14,25 +15,49 @@ parts whose sums are nearly equal; find the best such partition you can, using
 less than 10 seconds of computer time.''
 \smallskip}
 
-\noindent Since
+\noindent Now
 $$\hbox{$(\sqrt1+\sqrt2+\cdots+\sqrt{50})/2 =
    119.51790\,03017\,60392\,24702\ldots,$}$$
-each part should come as close as possible to that half-sum; equivalently we
-seek a subset of $\{\sqrt1,\ldots,\sqrt{50}\}$ whose sum least exceeds it.
+so each part should come as close as possible to this half-sum. In other words,
+we seek the subset of $\{\sqrt1,\ldots,\sqrt{50}\}$ whose sum is closest to that
+value.
 
-A brute-force search is hopeless. There are $2^{50}\approx10^{15}$ subsets, and
-the ones near the middle are packed densely: more than $10^{14}$ of them have
-sums within an interval of length less than~70 around the target, so the best
-partition should beat the target by something like $10^{-13}$ or so. The
-interesting part is finding that needle without examining $10^{15}$ subsets.
+A brute-force search is hopeless, since there are $2^{50}\approx10^{15}$ subsets.
+Their sums are not spread evenly from 0 to 239 but crowd around the target in a
+bell shape. The standard deviation of a sum is $\sqrt{1275}/2\approx17.9$, so 95
+percent of the subsets fall within 35 of the target on either side, an interval
+of length about 70. In that interval the gap between neighboring sums averages
+only about $70/10^{15}\approx10^{-13}$, so the best partition should miss the
+target by something like that. The interesting part is finding that needle
+without looking at all $10^{15}$ subsets.
 
-This program does so in under two seconds. It combines four classical ideas,
-each of which Knuth's essay singles out as the kind of technique a good toy
-problem teaches: separating the {\it perfect squares\/} as an integer
-adjustment, a {\it meet-in-the-middle\/} split with a sorted lookup table,
-{\it Gray-code\/} subset enumeration, and {\it compensated summation\/} backed
-by an arbitrary-precision check. The target value, to full |float64| precision,
-is the one constant the whole search aims at.
+@ Knuth wrote a ten-second program for the problem in 1976. It wove together
+three classical ideas: setting the perfect squares apart, to be turned at the very
+end like the dial of a radio as a knob that adjusts the integer part of the sum;
+meeting in the middle with a sorted table; and listing the subsets in Gray-code
+order. Short of time, though, he sampled only some of the subsets, and after six
+seconds printed a partition whose two parts differed by about $8\times10^{-10}$.
+
+I mean to sweep the subsets without leaving any out, and to prove that the answer
+found really is the best. For that I use four things.
+
+\smallskip
+\itemitem{1.} Numbers that become integer multiples of the same irrational once
+their square factors are taken out, such as $\sqrt8=2\sqrt2$ and
+$\sqrt{18}=3\sqrt2$, are grouped together. This extends to every number the trick
+Knuth used for $\sqrt2$ and $\sqrt3$.
+\itemitem{2.} Sums are computed modulo~1 in fixed point, in units of $2^{-64}$.
+Then addition is exact, and the error can be bounded precisely.
+\itemitem{3.} Swapping the two parts gives the same partition; this symmetry
+halves the work.
+\itemitem{4.} The tables of both groups are kept sorted and swept side by side in
+one pass, the method Knuth noted in the addendum to his essay.
+\smallskip
+
+\noindent The program finishes in under 0.1 seconds and proves for itself that the
+answer it found is the best. As a bonus it reveals an amusing fact: the best
+partition is not one but eight.
+
 @c
 package main
 
@@ -46,355 +71,639 @@ import (
 	"time"
 )
 
-const target = 119.51790030176039224702 // $(\sqrt1+\sqrt2+\ldots+\sqrt{50})/2$
-
-@<Subroutines@>
+@<Types@>
+@<Global variables@>
+@<Functions@>
 
 func main() {
-	@<Parse the command-line flags@>
-	@<Set the perfect squares aside@>
-	@<Build the sorted table of |A|-subset sums@>
-	@<Set up the search state@>
-	@<Define the |eval| helper@>
-	@<Define the |probe| helper@>
-	@<Scan |B| with a Gray code, probing each subset@>
-	@<Reconstruct the winning partition@>
-	@<Verify in high precision and report@>
+	@<Read the command-line flags@>
+	@<Compute the target in fixed point@>
+	@<Group the numbers by their squarefree parts@>
+	@<Compute the coefficient values of each family@>
+	@<Divide the families in two and build the two tables@>
+	@<Sweep |B|, finding mates in |A|@>
+	@<Check that the answer found is the best@>
+	@<Report@>
 }
 
-@ The \.{-v} flag turns on timing lines and the |math/big|
-verification; without it the program prints just the two groups. We start the
-clock right away so the reported time covers the whole search.
-@<Parse the command-line flags@>=
-verbose := flag.Bool("v", false, "verbose output")
-flag.Parse()
+@ The flag \.{-v} turns on the times, the table sizes, the error margins, and a
+check recomputed with |math/big|. Without it the program prints only the best
+partitions. The clock starts at once, so that the times reported cover the whole
+search.
 
+@<Read the command-line flags@>=
+verbose := flag.Bool("v", false, "print details")
+flag.Parse()
 start := time.Now()
 
-@* An Approach to Floyd's Problem.
-Among $1,\ldots,50$ exactly seven are perfect squares: 1, 4, 9, 16, 25, 36 and 49.
-Their roots $1,2,\ldots,7$ are {\it integers}, so moving a square between the two
-groups changes a group's sum by a whole number. Moreover every integer from
-$0$ to $28$ can be written as a sum of a subset of $\{1,2,\ldots,7\}$, so the
-squares give us a free adjustment knob $k\in[0,28]$ to be applied at the very
-end.
+@* Widening the knob.
+Take the knob of squares first. Among the numbers $1,\ldots,50$, the perfect
+squares $1,4,9,\ldots,49$ have the integers $1,2,3,\ldots,7$ as square roots, and
+the sums of their subsets give every integer from 0 to 28. So the squares make an
+integer knob $k\in[0,28]$. As long as the other numbers bring the fractional part
+of the sum onto the target, this knob can be turned anywhere from 0 to 28 at the
+very end to set the integer part. So in the hard part of the search only the
+fractional part of the sum needs worrying about.
 
-This is the key simplification: during the hard part of the search we may
-ignore the integer part of a sum entirely and worry only about its {\it
-fractional\/} part, knowing that the squares can later fix the integer part up
-to~119. That leaves the 43 non-square numbers, whose roots are irrational, as
-the only ones that need real searching.
-@<Set the perfect squares aside@>=
-squares := map[int]bool{1: true, 4: true, 9: true, 16: true, 25: true, 36: true, 49: true}
-var nonSquares []int
-for k := 1; k <= 50; k++ {
-	if !squares[k] {
-		nonSquares = append(nonSquares, k)
+Knuth pushed the same idea one step further. The square roots $\sqrt2$, $\sqrt8$,
+$\sqrt{18}$, $\sqrt{32}$, and $\sqrt{50}$ are 1, 2, 3, 4, and 5 times $\sqrt2$, so
+the $2^5$ subsets of these five give only the 16 sums $c\sqrt2$ ($0\le c\le15$).
+Likewise the subsets of $\sqrt3$, $\sqrt{12}$, $\sqrt{27}$, and $\sqrt{48}$ are
+essentially 11. He wrote that this let him do 29 seconds' worth of work in 10.
+
+I push it all the way. Write a number $n$ as $n=j^2s$ with $s$ squarefree. Then
+$\sqrt n=j\sqrt s$, so all the numbers with the same $s$ can be handled as a single
+coefficient of $\sqrt s$. The squares are simply the family with $s=1$.
+
+There is one family for each $s$, 31 in all. The families with more than one
+number are these:
+$$\vbox{\halign{\hfil$#$\quad&$#$\hfil\quad&#\hfil\cr
+s=1:&1,4,9,16,25,36,49&coefficient $0..28$\cr
+s=2:&2,8,18,32,50&coefficient $0..15$\cr
+s=3:&3,12,27,48&coefficient $0..10$\cr
+s=5:&5,20,45&coefficient $0..6$\cr
+s=6,7,10,11:&s,4s&coefficient $0..3$\cr}}$$
+The remaining 23, $s=13,14,15,\ldots,47$, each stand alone. Making a sum means
+choosing one coefficient for each family, so the 30 families other than the
+squares can make $16\cdot11\cdot7\cdot4^4\cdot2^{23}\approx2^{41.3}$ distinct sums.
+The 43 non-squares have $2^{43}$ subsets, so what must be examined shrinks to less
+than a third.
+
+That this grouping is sound rests on a classical theorem: the square roots of
+distinct squarefree integers are linearly independent over the rationals
+(A.~S. Besicovitch, ``On the linear independence of fractional powers of
+integers,'' {\sl J. London Math.\ Soc.\/} {\bf 15} (1940), 3--6). So if the vectors
+of coefficients $c_s$ differ, the sums must differ too. Two partitions have equal
+sums only if their coefficient vectors are equal, and partitions with equal
+coefficient vectors have exactly equal sums. It is thanks to this theorem that we
+can count, later on, eight optimal partitions.
+@^Besicovitch, Abram Samoilovitch@>
+
+The program finds the families for itself. For each number $n$ it finds the
+largest $j$ with $j^2$ dividing $n$, and puts $n$ into the family of $s=n/j^2$.
+The numbers are taken smallest first, so the families come into being in order of
+increasing $s$, and the size |m| of a family ends up as the last $j$ to arrive,
+which is the largest. The family of $s$ holds every $j^2s$ ($1\le j\le m$), since
+if $j^2s\le50$ then every smaller $i^2s$ is at most 50 as well.
+
+@<Group the numbers by their squarefree parts@>=
+var fams []family
+where := map[int]int{} // the index in |fams| of the family of $s$
+for n := 1; n <= 50; n++ {
+	j := 7
+	for n%(j*j) != 0 {
+		j--
 	}
-}
-Aitems := nonSquares[:21]
-Bitems := nonSquares[21:]
-
-@ Even $2^{43}$ subsets of the non-squares is far too many to enumerate. The
-standard remedy is to {\it meet in the middle:\/} split the 43 numbers into two
-halves $A$ (the first 21) and $B$ (the last 22), and trade exponential time for
-exponential space on one side. We precompute and {\it sort\/} all $2^{21}\approx
-2$~million subset sums of~$A$; then, for each of the $2^{22}\approx4$~million
-subset sums of~$B$, a single binary search finds the $A$-subset that best
-completes it. The total work is on the order of $2^{22}\log 2^{21}$ operations
-instead of $2^{50}$---comfortably inside Floyd's budget.
-
-Each table entry remembers three things: the fractional part of the subset sum
-(the key we search on), the full sum (needed to pick the integer knob later),
-and a bit |mask| recording which of the 21 numbers are in the subset.
-@c
-type entry struct {
-	frac float64
-	sum  float64
-	mask uint32
-}
-
-@ We sort the table by fractional part. A tiny |sort.Interface| does the job.
-@c
-type byFrac []entry
-
-func (s byFrac) Len() int           { return len(s) }
-func (s byFrac) Less(i, j int) bool { return s[i].frac < s[j].frac }
-func (s byFrac) Swap(i, j int)      { s[i], s[j] = s[j], s[i] }
-
-@ Building the table calls |genAll| (developed in the next two sections) and
-sorts the result. For the binary search we also pull the sorted fractional
-parts into a plain |[]float64|, which |sort.SearchFloat64s| can probe directly.
-We record the target's own fractional part once, since every probe compares
-against it.
-@<Build the sorted table of |A|-subset sums@>=
-tA := time.Now()
-Aents := genAll(Aitems)
-sort.Sort(byFrac(Aents))
-Afracs := make([]float64, len(Aents))
-for i, e := range Aents {
-	Afracs[i] = e.frac
-}
-if *verbose {
-	fmt.Printf("A (2^%d) generate+sort: %v\n", len(Aitems), time.Since(tA))
-}
-
-targetFrac := target - math.Floor(target)
-nA := len(Aents)
-
-@ We are about to add up millions of square roots, hunting for an answer that is
-correct in its {\it thirteenth\/} decimal place. Naive |float64| accumulation
-would drift well before then. The fix is {\it compensated summation:\/} alongside
-the running |sum| we carry a small correction term |c| that captures the
-low-order bits lost in each addition. This is the Neumaier (Kahan--Babu\v ska)
-refinement, which handles the case where the new value is larger in magnitude
-than the running total.
-@<Sub...@>=
-func kbn(sum, c, v float64) (float64, float64) {
-	t := sum + v
-	if math.Abs(sum) >= math.Abs(v) {
-		c += (sum - t) + v
+	s := n / (j * j)
+	if i, ok := where[s]; ok {
+		fams[i].m = j
 	} else {
-		c += (v - t) + sum
+		where[s] = len(fams)
+		fams = append(fams, family{s: s, m: j})
 	}
-	return t, c
 }
 
-@* Enumerating subsets with a Gray code.
-To visit all $2^n$ subsets cheaply we walk them in {\it Gray-code\/} order, where
-consecutive subsets differ by exactly one element. Then each step adds or
-removes a single $\sqrt k$, updating the running sum in $O(1)$ instead of
-re-adding up to 22 terms. The element that flips at step~|i| is the one in the
-position of the lowest set bit of~|i|, which |bits.TrailingZeros32| gives us
-directly; whether it joins or leaves the subset depends on whether that bit is
-currently set in |mask|.
+@ A family remembers its squarefree part |s|, its number of numbers |m|, the
+largest coefficient $|max|=1+2+\cdots+m$, and the value $c\sqrt s$ of each
+coefficient $c=0,1,\ldots,|max|$. How values are written down is the subject of
+\pdfgoto{the next part}{fixed}.
 
-|genAll| applies this to a list of numbers and returns the full table of
-entries, each sum maintained with the compensated |kbn| step so the Gray-code
-updates stay accurate to the last bit or two. Index~0 (the empty subset, sum~0)
-is left as the zero |entry|.
-@<Sub...@>=
-func genAll(items []int) []entry {
-	n := len(items)
-	size := uint32(1) << uint(n)
-	vals := make([]float64, n)
-	for i, k := range items {
-		vals[i] = math.Sqrt(float64(k))
+@<Types@>=
+type family struct {
+	s, m, max int      // squarefree part, number of numbers, largest coefficient
+	ip        []int    // integer part of the value $c\sqrt s$
+	fr        []uint64 // fractional part of the value $c\sqrt s$, in units of $2^{-64}$
+}
+
+@ Now we use the symmetry. Swapping the two parts of a partition turns each
+coefficient $c_s$ into $|max|-c_s$ and the knob $k$ into $28-k$, and changes only
+the sign of the difference between the parts. So nothing is lost by deciding that
+the coefficient of the last family, $s=47$, is $0$, that is, that $\sqrt{47}$ is
+in the other part. That leaves $2^{40.3}$ distinct sums.
+
+Meeting in the middle divides the remaining 29 families into two groups
+(E. Horowitz and S. Sahni, {\sl JACM\/} {\bf 21} (1974), 277--292). The first 9,
+namely the seven families of several numbers and $s=13,14$, form group $A$, and
+the other 20 form group $B$. Then $A$ makes
+$16\cdot11\cdot7\cdot4^4\cdot2^2=1261568$ sums and $B$ makes $2^{20}=1048576$, so
+the two tables are about the same size. The knob family $s=1$ goes into neither
+group. Knuth's 1976 program chose its $A$ much the same way: his $A$ was the two
+families of $\sqrt2$ and $\sqrt3$ plus $\sqrt5$, $\sqrt6$, $\sqrt7$, $\sqrt{10}$,
+$\sqrt{11}$, $\sqrt{13}$, $\sqrt{14}$, and $\sqrt{15}$.
+@^Horowitz, Ellis@>
+@^Sahni, Sartaj Kumar@>
+
+@<Divide the families in two and build the two tables@>=
+knob = fams[0]
+kmax = knob.max
+rest := fams[1 : len(fams)-1] // leave out $s=47$
+dA, dB = rest[:9], rest[9:]
+A, B = build(dA), build(dB)
+tBuild := time.Since(start)
+
+@ These groups and tables are used both by the search for mates and by the
+reconstruction of partitions, so they live at the package level.
+
+@<Global variables@>=
+var (
+	knob   family   // the family of squares, that is, the integer knob
+	kmax   int      // the largest setting of the knob, $28$
+	dA, dB []family // the families of groups $A$ and $B$
+	A, B   table    // the tables of sums of the two groups, sorted by fractional part
+)
+
+@* Fixed point modulo 1.
+\pdfanchor{fixed}Computing the sums in |float64| is not precise enough. Around the
+sum 119, one unit of |float64| is $1.4\times10^{-14}$, so the $7\times10^{-14}$ by
+which the answer misses the target is only five times that. That is not enough to
+be sure of the order of two candidates.
+
+So I decided to write fractional parts as integers in units of $2^{-64}$, that is,
+as |uint64|. The fractional part of a value $x$ is
+$\lfloor2^{64}(x-\lfloor x\rfloor)\rfloor$, and the integer part is kept
+separately. This brings three good things.
+\smallskip
+\itemitem{1.} Addition modulo~1 is just |uint64| addition with overflow. There is
+no need to take special care that fractional parts live on a circle. Overflow is
+exactly the carry into the integer part, and |bits.Add64| reports it.
+\itemitem{2.} Integer addition and subtraction are exact. Millions of additions and
+subtractions accumulate no error.
+\itemitem{3.} The only place error arises is the initial rounding down of each
+value. That is less than one unit per value, and the sum for a partition adds at
+most 29 values, so less than 29 units ($1.6\times10^{-18}$), some ten thousand
+times smaller than the distance by which the answer misses.
+\smallskip
+
+@ The values are rounded down exactly with the integer square root of
+|math/big|. The function |root| returns $\lfloor2^b\sqrt n\rfloor$.
+
+@<Functions@>=
+func root(n int64, b uint) *big.Int {
+	x := new(big.Int).Lsh(big.NewInt(n), 2*b)
+	return x.Sqrt(x)
+}
+
+@ The function |split| divides a nonnegative value, written in units of $2^{-64}$,
+into its integer and fractional parts.
+
+@<Functions@>=
+func split(x *big.Int) (int, uint64) {
+	lo := new(big.Int).And(x, new(big.Int).SetUint64(math.MaxUint64))
+	return int(new(big.Int).Rsh(x, 64).Int64()), lo.Uint64()
+}
+
+@ The target $T={1\over2}\sum_{n=1}^{50}\sqrt n$ is summed in units of $2^{-128}$
+and then rounded down to units of $2^{-64}$, so that the value written down differs
+from the true one by less than one unit.
+
+@<Compute the target in fixed point@>=
+tot := new(big.Int)
+for n := int64(1); n <= 50; n++ {
+	tot.Add(tot, root(n, 128))
+}
+Ti, Tf = split(tot.Rsh(tot, 65))
+
+@ @<Global variables@>=
+var (
+	Ti int    // the integer part of the target, $119$
+	Tf uint64 // the fractional part of the target, in units of $2^{-64}$
+)
+
+@ For each family we compute the value $c\sqrt s=\sqrt{c^2s}$ of each
+coefficient $c$. The slot for coefficient $0$ stays zero.
+
+@<Compute the coefficient values of each family@>=
+for i := range fams {
+	f := &fams[i]
+	f.max = f.m * (f.m + 1) / 2
+	f.ip = make([]int, f.max+1)
+	f.fr = make([]uint64, f.max+1)
+	for c := 1; c <= f.max; c++ {
+		f.ip[c], f.fr[c] = split(root(int64(c*c*f.s), 64))
 	}
-	out := make([]entry, size)
-	var sum, c float64
-	var mask uint32
-	for i := uint32(1); i < size; i++ {
-		pos := uint(bits.TrailingZeros32(i))
-		var v float64
-		if mask&(1<<pos) != 0 {
-			mask &^= 1 << pos
-			v = -vals[pos]
-		} else {
-			mask |= 1 << pos
-			v = vals[pos]
+}
+
+@* Building the tables.
+The table of sums a group makes records three things for each entry: the
+fractional part |fr| of the sum, its integer part |ip|, and a number |code| telling
+which combination of coefficients it is. The number reads the coefficients as a
+mixed-radix numeral, with the first family's coefficient as the lowest digit. The
+three are kept in separate slices so that sorting and sweeping read only |fr|,
+densely packed.
+
+@<Types@>=
+type table struct {
+	fr   []uint64 // fractional part, in units of $2^{-64}$
+	ip   []uint8  // integer part
+	code []uint32 // number of the coefficient combination
+}
+
+@ The function |build| lists every coefficient combination of the group |ds|, then
+sorts them by fractional part and returns the table. The integer part fits in a
+|uint8|, since even for group $B$, $\sqrt{15}+\sqrt{17}+\cdots+\sqrt{46}<255$.
+
+@<Functions@>=
+func build(ds []family) table {
+	n := 1
+	for _, f := range ds {
+		n *= f.max + 1
+	}
+	t := table{make([]uint64, n), make([]uint8, n), make([]uint32, n)}
+	@<List every coefficient combination of |ds|@>
+	@<Radix-sort the table by fractional part@>
+	return t
+}
+
+@ The coefficient combinations are counted like an odometer. Each time the counter
+advances one step, the old value of each family that changes is subtracted and the
+new value added. It is the same trick as the Gray code Knuth used. Since addition
+is exact, even after millions of additions and subtractions the sum agrees to the
+last bit with one added up afresh.
+
+@<List every coefficient combination of |ds|@>=
+cur := make([]int, len(ds)) // the current coefficient of each family
+var fr uint64
+ip := 0
+for i := 0; i < n; i++ {
+	t.fr[i], t.ip[i], t.code[i] = fr, uint8(ip), uint32(i)
+	@<Advance the counter one step, updating the sum@>
+}
+
+@ When a coefficient passes its maximum, it wraps around to $0$ and the count
+carries into the next family. The value of coefficient $0$ is $0$, so in that case
+the old value need only be subtracted. The borrows and carries of subtracting and
+adding go into the integer part |ip|.
+
+@<Advance the counter one step, updating the sum@>=
+for j := range ds {
+	f := &ds[j]
+	var b, c uint64
+	fr, b = bits.Sub64(fr, f.fr[cur[j]], 0)
+	ip -= f.ip[cur[j]] + int(b)
+	if cur[j]++; cur[j] <= f.max {
+		fr, c = bits.Add64(fr, f.fr[cur[j]], 0)
+		ip += f.ip[cur[j]] + int(c)
+		break
+	}
+	cur[j] = 0
+}
+
+@ The sort is a radix sort in four passes of 16 bits each. With a million or so
+entries it is several times faster than a comparison sort. Each pass moves the
+entries into |u|, and then the two are swapped.
+
+@<Radix-sort the table by fractional part@>=
+u := table{make([]uint64, n), make([]uint8, n), make([]uint32, n)}
+for sh := uint(0); sh < 64; sh += 16 {
+	var cnt [1 << 16]int
+	for _, x := range t.fr {
+		cnt[x>>sh&0xffff]++
+	}
+	for d, sum := 0, 0; d < len(cnt); d++ {
+		cnt[d], sum = sum, sum+cnt[d]
+	}
+	for i, x := range t.fr {
+		d := x >> sh & 0xffff
+		j := cnt[d]
+		cnt[d]++
+		u.fr[j], u.ip[j], u.code[j] = x, t.ip[i], t.code[i]
+	}
+	t, u = u, t
+}
+
+@* Finding mates.
+Now for each entry of $B$ we find a mate in $A$. If $f_b$ is the fractional part
+of entry $b$, then for the sum to land on the target modulo~1, the mate in $A$ must
+have a fractional part close to $w=T_f-f_b$ (modulo $2^{64}$). That mate could be
+found by binary search in $A$, but since $B$ is sorted too, there is no need. As
+Knuth says in his addendum, it is enough to pass once through each list, one
+forward and the other backward. As $f_b$ grows, $w$ shrinks, so the place |p|
+where $w$ belongs in $A$ moves in one direction only. The exception is the moment
+$f_b$ passes $T_f$: then $w$ drops below $0$ and wraps around to the top, and just
+that once |p| is found again by binary search.
+
+@<Sweep |B|, finding mates in |A|@>=
+nA := len(A.fr)
+p, prevW := -1, uint64(0)
+for ib := range B.fr {
+	w := Tf - B.fr[ib]
+	@<Move |p| to where |w| belongs in $A$@>
+	@<Evaluate every mate within range on both sides of |p|@>
+}
+tSweep := time.Since(start)
+
+@ The place |p| is the first entry whose fractional part is at least |w|. If there
+is no such entry, |p| is |nA|.
+
+@<Move |p| to where |w| belongs in $A$@>=
+if p < 0 || w > prevW {
+	p = sort.Search(nA, func(i int) bool { return A.fr[i] >= w })
+} else {
+	for p > 0 && A.fr[p-1] >= w {
+		p--
+	}
+}
+prevW = w
+
+@ The entry whose fractional part is closest to |w| is one of the two circular
+neighbors of |w|, namely |p| and the entry just before it (the end of the table is
+taken to join its beginning). Measuring just those two is usually plenty, but it
+is not a proof. If the integer part of the closest mate is off, so that the knob
+$k$ falls outside $[0,28]$, the next closest usable mate would be missed. So we
+move outward from |p| in both directions and measure every entry whose distance in
+fractional part is within the current threshold. The two circular neighbors are
+always measured, whatever the threshold. The threshold is the runner-up so far
+plus the error margin $2\cdot|slack|$. That way every mate left unmeasured is
+certainly worse than the runner-up.
+
+@<Evaluate every mate within range on both sides of |p|@>=
+for t := 0; t < nA; t++ {
+	j := (p + t) % nA
+	if t > 0 && dist(A.fr[j], w) > best[1].r+2*slack {
+		break
+	}
+	eval(j, ib)
+}
+for t := 1; t < nA; t++ {
+	j := (p - t + nA) % nA
+	if t > 1 && dist(A.fr[j], w) > best[1].r+2*slack {
+		break
+	}
+	eval(j, ib)
+}
+
+@ The function |dist| measures the distance between two points on the circle, in
+units of $2^{-64}$: the smaller of the two differences.
+
+@<Functions@>=
+func dist(a, b uint64) uint64 {
+	if a-b < b-a {
+		return a - b
+	}
+	return b - a
+}
+
+@ A candidate is recorded as its remaining error |r|, the combination numbers from
+the two tables, and the knob |k|. We remember the best candidate and the next one,
+the best and the runner-up. The runner-up is kept for two reasons: it sets the
+threshold, and it tells whether the best leads by more than the error margin, and
+so is certainly ahead.
+
+The initial threshold is $2^{-20}$. Neighboring entries of table $A$ are usually
+about that far apart, so after the first few entries the best and the runner-up
+quickly drop below it. The error margin |slack| rounds up generously the 29 units
+counted in \pdfgoto{`Fixed point modulo 1'}{fixed}.
+
+@<Types@>=
+type cand struct {
+	r      uint64 // remaining error, in units of $2^{-64}$
+	ca, cb uint32 // combination numbers in tables $A$ and $B$
+	k      int    // the knob
+}
+
+@ @<Global variables@>=
+const slack = 32 // the error margin, in units of $2^{-64}$
+
+var (
+	best  = [2]cand{{r: 1 << 44}, {r: 1 << 44}} // the best and the runner-up
+	evals int                                   // the number of mates measured
+)
+
+@ The function |eval| measures the partition made by joining entry |ia| of $A$
+with entry |ib| of $B$. Adding the two fractional parts gives a fractional part $F$
+and a carry $c$, and the whole sum is $I+F/2^{64}$, where $I$ is the two integer
+parts plus $c$. What remains to reach the target is then
+$$T-(I+F/2^{64})=(T_i-I)+(T_f-F)/2^{64}.$$
+Rewrite this as $|base|+d/2^{64}$ with $0\le d<2^{64}$: if $T_f\ge F$, take
+$|base|=T_i-I$ and $d=T_f-F$; if $T_f<F$, take $|base|=T_i-I-1$ and
+$d=T_f-F+2^{64}$. In both cases $d$ is just the |uint64| subtraction |Tf-F|.
+
+The integer $k$ that the squares must supply is the integer nearest this number.
+That is, if $d<2^{63}$ then $k=|base|$ and the remaining error is $d$; otherwise
+$k=|base|+1$ and the remaining error is $2^{64}-d$, which as a |uint64| is $-d$. If
+$k$ is outside $[0,28]$, this mate cannot make a partition. The error left would be
+near $1/2$, so it is simply thrown away.
+
+@<Functions@>=
+func eval(ia, ib int) {
+	evals++
+	F, c := bits.Add64(A.fr[ia], B.fr[ib], 0)
+	base := Ti - int(A.ip[ia]) - int(B.ip[ib]) - int(c)
+	if Tf < F {
+		base--
+	}
+	k, r := base, Tf-F
+	if r >= 1<<63 {
+		k, r = base+1, -r
+	}
+	if k < 0 || k > kmax {
+		return
+	}
+	@<Compare the candidate with the best and the runner-up@>
+}
+
+@ @<Compare the candidate with the best and the runner-up@>=
+x := cand{r, A.code[ia], B.code[ib], k}
+if r < best[0].r {
+	best[0], best[1] = x, best[0]
+} else if r < best[1].r {
+	best[1] = x
+}
+
+@ When the sweep is done, two things are checked. First, did the runner-up fall
+below the initial threshold? If not, the initial threshold may have been too low,
+and mates may have been missed. Second, does the best lead the runner-up by more
+than twice the error margin? If so, the best is better than every other partition
+in true value as well: the mates measured have recorded errors at least the
+runner-up's, and the ones not measured lie beyond the threshold, so either way
+their true values exceed the best's. If either check fails, the program says so
+and stops. For this problem both pass with room to spare.
+
+@<Check that the answer found is the best@>=
+if best[1].r >= 1<<44 {
+	fmt.Println("the initial threshold was too low!")
+	return
+}
+if best[1].r-best[0].r <= 2*slack {
+	fmt.Println("the best and the runner-up are within the error margin!")
+	return
+}
+
+@* The optimal partitions.
+The best candidate gives a coefficient vector. More than one partition may realize
+that vector: the coefficient 3 of the $\sqrt5$ family, for instance, comes from
+$\sqrt{45}$ alone or from $\sqrt5+\sqrt{20}$. By the linear independence theorem,
+these partitions have exactly equal sums, and never the sum of a partition with a
+different coefficient vector. So to list every optimal partition, we choose every
+subset that makes up each family's coefficient and form the product of those
+choices.
+
+The function |realize| returns every partition realizing the coefficient vector of
+the candidate |x|. A partition is written as the numbers of the part without
+$\sqrt{47}$, smallest first. The coefficient of the dropped family $s=47$ is $0$,
+so it contributes nothing. It is used for both the best and the runner-up, so it
+is a function.
+
+@<Functions@>=
+func realize(x cand) [][]int {
+	fs := append(append([]family{}, dA...), dB...)
+	coef := append(decode(x.ca, dA), decode(x.cb, dB)...)
+	fs, coef = append(fs, knob), append(coef, x.k)
+	@<Find every subset that makes up each family's coefficient@>
+	@<Build the partitions from the product of those choices@>
+	return parts
+}
+
+@ The function |decode| unpacks a combination number as a mixed-radix numeral and
+returns the coefficients of the group |ds|.
+
+@<Functions@>=
+func decode(code uint32, ds []family) []int {
+	c := make([]int, len(ds))
+	x := int(code)
+	for j, f := range ds {
+		c[j], x = x%(f.max+1), x/(f.max+1)
+	}
+	return c
+}
+
+@ A family holds at most seven numbers, so we look at all $2^m$ subsets and keep
+just those whose $j$'s add up to the coefficient. A chosen subset is written as the
+list of its numbers $j^2s$.
+
+@<Find every subset that makes up each family's coefficient@>=
+choices := make([][][]int, len(fs)) // for each family, the lists of numbers it can choose
+for t, f := range fs {
+	for mask := 0; mask < 1<<f.m; mask++ {
+		sum, ns := 0, []int{}
+		for j := 1; j <= f.m; j++ {
+			if mask&(1<<(j-1)) != 0 {
+				sum, ns = sum+j, append(ns, j*j*f.s)
+			}
 		}
-		sum, c = kbn(sum, c, v)
-		full := sum + c
-		out[i].frac = full - math.Floor(full)
-		out[i].sum = full
-		out[i].mask = mask
-	}
-	return out
-}
-
-@ With the $A$ table built and sorted, we stream the subset sums of $B$ and, for
-each, ask the table for the best companion. The search state records the best
-pair found so far: the smallest leftover error |bestDiff|, the two sums and
-masks that achieved it, and the integer knob |bestK|.
-
-The values of the $B$ numbers, like $A$'s, are taken as square roots once up
-front, so the Gray-code loop need only add and subtract them.
-@<Set up the search state@>=
-bestDiff := math.Inf(1)
-var bestAsum, bestBsum float64
-var bestAmask, bestBmask uint32
-var bestK int
-
-n := len(Bitems)
-size := uint32(1) << uint(n)
-Bvals := make([]float64, n)
-for i, k := range Bitems {
-	Bvals[i] = math.Sqrt(float64(k))
-}
-
-@ Given an index |ai| into the $A$ table and a $B$-subset (its sum and mask),
-|eval| measures how good the combined partition is. The two real-valued sums
-contribute |Asum + Bsum|; the squares must supply the rest, |kf = target -
-total|, as an integer. We round |kf| to the nearest integer |k|, clamp it to the
-representable range $[0,28]$, and take the leftover |diff| as the quality of the
-fit. Whenever a pair beats the incumbent we record it.
-@<Define the |eval| helper@>=
-eval := func(ai int, Bsum float64, Bmask uint32) {
-	Asum := Aents[ai].sum
-	total := Asum + Bsum
-	kf := target - total
-	k := min(max(int(math.Round(kf)), 0), 28)
-	diff := math.Abs(kf - float64(k))
-	if diff < bestDiff {
-		bestDiff = diff
-		bestAsum = Asum
-		bestBsum = Bsum
-		bestAmask = Aents[ai].mask
-		bestBmask = Bmask
-		bestK = k
+		if sum == coef[t] {
+			choices[t] = append(choices[t], ns)
+		}
 	}
 }
 
-@ |probe| is where the meet-in-the-middle pays off. For a given $B$-subset we
-want an $A$-subset whose fractional part makes |Asum + Bsum| land on the target
-modulo~1 (the integer part being the squares' job). The desired fractional part
-is
-$$\hbox{|wantA|}=\bigl(\hbox{frac}(target)-\hbox{frac}(Bsum)\bigr)\bmod 1,$$
-so we binary-search the sorted |Afracs| for it. Because fractional parts live on
-a circle---$0.999\ldots$ is adjacent to $0.000\ldots$---the best entry is one
-of the {\it two circular neighbors\/} of the insertion point, so we evaluate
-both, wrapping from the end of the table to the front and vice versa.
-@<Define the |probe| helper@>=
-probe := func(Bsum float64, Bmask uint32) {
-	fracB := Bsum - math.Floor(Bsum)
-	wantA := targetFrac - fracB
-	if wantA < 0 {
-		wantA += 1
+@ The product of the choices is counted with an odometer too.
+
+@<Build the partitions from the product of those choices@>=
+var parts [][]int
+pick := make([]int, len(fs))
+for {
+	var g []int
+	for t, i := range pick {
+		g = append(g, choices[t][i]...)
 	}
-	// checking the two circular neighbors is sufficient
-	idx := sort.SearchFloat64s(Afracs, wantA)
-	if idx < nA {
-		eval(idx, Bsum, Bmask)
-	} else {
-		eval(0, Bsum, Bmask)
+	sort.Ints(g)
+	parts = append(parts, g)
+	t := 0
+	for ; t < len(pick); t++ {
+		if pick[t]++; pick[t] < len(choices[t]) {
+			break
+		}
+		pick[t] = 0
 	}
-	if idx > 0 {
-		eval(idx-1, Bsum, Bmask)
-	} else {
-		eval(nA-1, Bsum, Bmask)
+	if t == len(pick) {
+		break
 	}
 }
 
-@ Now we sweep all $2^{22}$ subsets of $B$ in Gray-code order---the same
-single-bit-flip trick as |genAll|, but {\it streaming}: each subset sum is
-probed against the table and then discarded, so $B$ is never stored. The empty
-subset is probed first, before the loop. Unlike Knuth's 1976 program, which had
-to sample only a fraction of $B$ within the time limit, this exhaustive sweep
-finishes in well under the ten seconds, so it finds the true optimum rather than
-a lucky near-miss.
-@<Scan |B| with a Gray code, probing each subset@>=
-tB := time.Now()
-probe(0, 0)
-var sumB, cB float64
-var maskB uint32
-for i := uint32(1); i < size; i++ {
-	pos := uint(bits.TrailingZeros32(i))
-	var v float64
-	if maskB&(1<<pos) != 0 {
-		maskB &^= 1 << pos
-		v = -Bvals[pos]
-	} else {
-		maskB |= 1 << pos
-		v = Bvals[pos]
+@ To report the result honestly, the difference between the two parts is computed
+again from scratch with |math/big| at 256-bit precision, independently of the fixed
+point. The function |bigDiff| returns the sum of the part |g| minus the sum of the
+other part.
+
+@<Functions@>=
+func bigDiff(g []int) *big.Float {
+	in := map[int]bool{}
+	for _, n := range g {
+		in[n] = true
 	}
-	sumB, cB = kbn(sumB, cB, v)
-	probe(sumB+cB, maskB)
+	d := new(big.Float).SetPrec(256)
+	for n := 1; n <= 50; n++ {
+		x := new(big.Float).SetPrec(256).SetInt64(int64(n))
+		x.Sqrt(x)
+		if in[n] {
+			d.Add(d, x)
+		} else {
+			d.Sub(d, x)
+		}
+	}
+	return d
 }
+
+@* Reporting.
+We print all the best partitions, adding the two sums of the first one as
+|float64|. Their difference comes out about $1.43\times10^{-13}$.
+
+While polishing the essay for the book, Knuth found this exact solution in 26
+seconds on a workstation of around 1992, a SPARC~2, and recorded it in the
+addendum. It is more than 5000 times better than the ten-second solution of 1976.
+The partition he gave is the eighth of the eight this program prints. The other
+seven replace $\sqrt{45}$ with $\sqrt5+\sqrt{20}$, or replace $\sqrt{36}=6$ with
+the squares making $1+5$, $2+4$, or $1+2+3$, or do both. Thanks to the linear
+independence theorem, we can be sure that these eight are the only partitions that
+make the difference between the parts that small.
+
+@<Report@>=
+parts := realize(best[0])
+fmt.Printf("%d partitions have the smallest difference; one part of each:\n",
+	len(parts))
+for i, g := range parts {
+	fmt.Printf("%2d: %v\n", i+1, g)
+}
+@<Print the two sums of the first partition@>
 if *verbose {
-	fmt.Printf("B (2^%d) scan+probe: %v\n", len(Bitems), time.Since(tB))
+	@<Print the times and the table sizes@>
+	@<Print the errors and their margin@>
+	@<Recompute in high precision and print@>
 }
 
-elapsed := time.Since(start)
-
-@* Reconstructing the partition.
-The winning masks tell us which non-squares belong to the first group: bit~|i|
-of |bestAmask| selects |Aitems[i]|, and likewise for |bestBmask| over |Bitems|.
-Then the integer knob |bestK| is realized as actual squares. Decomposing |bestK|
-greedily into a subset of $\{7,6,\ldots,1\}$ always succeeds for any value in
-$[0,28]$ (try the largest part that still fits, repeat), and each part~|i|
-contributes the square $i^2$. Everything not placed in the first group forms the
-second.
-@<Reconstruct the winning partition@>=
-var group []int
-for i, k := range Aitems {
-	if bestAmask&(1<<uint(i)) != 0 {
-		group = append(group, k)
+@ @<Print the two sums of the first partition@>=
+in := map[int]bool{}
+for _, n := range parts[0] {
+	in[n] = true
+}
+var sumG, sumO float64
+for n := 1; n <= 50; n++ {
+	if in[n] {
+		sumG += math.Sqrt(float64(n))
+	} else {
+		sumO += math.Sqrt(float64(n))
 	}
 }
-for i, k := range Bitems {
-	if bestBmask&(1<<uint(i)) != 0 {
-		group = append(group, k)
-	}
-}
+fmt.Printf("the two sums of the first partition: %.15f, %.15f\n", sumG, sumO)
 
-rem := bestK
-for i := 7; i >= 1; i-- {
-	if rem >= i {
-		group = append(group, i*i)
-		rem -= i
-	}
-}
-sort.Ints(group)
+@ The number of mates measured, divided by the number of entries of $B$, tells how
+much more the sweep that measures every entry within the threshold looked at than
+the two circular neighbors would. For this problem it comes out $2.000$: the
+threshold drops so quickly that hardly any entry beyond the circular neighbors is
+measured.
 
-inGroup := map[int]bool{}
-for _, k := range group {
-	inGroup[k] = true
-}
-var other []int
-for k := 1; k <= 50; k++ {
-	if !inGroup[k] {
-		other = append(other, k)
-	}
-}
+@<Print the times and the table sizes@>=
+fmt.Printf("\ntable A %d entries, table B %d entries, built in %v\n", len(A.fr), len(B.fr), tBuild)
+fmt.Printf("%d mates measured (%.3f per entry of B), %v in all\n",
+	evals, float64(evals)/float64(len(B.fr)), tSweep)
 
-@ The search ran entirely in |float64|, so its own report of the error cannot be
-trusted beyond a dozen digits. To state the result honestly we recompute both
-group sums from scratch with |math/big| at 200-bit precision (about 60 decimal
-digits) and print their difference. The plain-|float64| group sums are also
-computed, for the headline output.
-@<Verify in high precision and report@>=
-sumG, sumO := 0.0, 0.0
-for _, k := range group {
-	sumG += math.Sqrt(float64(k))
-}
-for _, k := range other {
-	sumO += math.Sqrt(float64(k))
-}
+@ @<Print the errors and their margin@>=
+fmt.Printf("remaining error of the best      %d units = %.6e\n", best[0].r, math.Ldexp(float64(best[0].r), -64))
+fmt.Printf("remaining error of the runner-up %d units = %.6e\n", best[1].r, math.Ldexp(float64(best[1].r), -64))
+fmt.Printf("the gap exceeds the %d-unit margin %d-fold: the best is certain\n",
+	slack, (best[1].r-best[0].r)/slack)
 
-bigSum := func(ks []int) *big.Float {
-	s := new(big.Float).SetPrec(200)
-	for _, k := range ks {
-		sq := new(big.Float).SetPrec(200).SetInt64(int64(k))
-		sq.Sqrt(sq)
-		s.Add(s, sq)
-	}
-	return s
-}
-bigG := bigSum(group)
-bigO := bigSum(other)
-bigDiff := new(big.Float).SetPrec(200).Sub(bigG, bigO)
+@ For each optimal partition we compute the difference between the parts again.
+As the linear independence theorem says, all eight give the same value. One
+partition of the runner-up is computed as well.
 
-@ Finally we print. The two groups and their |float64| sums always appear; the
-verbose flag adds the timings, the |float64| residual, and the high-precision
-sums and their difference. The difference comes out to about $-1.43\times
-10^{-13}$---the exact optimum Knuth reported in his 1996 addendum, more than
-5000 times better than his original 1976 ten-second solution.
-@<Verify in high precision and report@>=
-if *verbose {
-	fmt.Printf("\nelapsed: %v\n", elapsed)
-	fmt.Printf("best |T - (Asum+Bsum+k)| = %.3e  (float64)\n", bestDiff)
-	fmt.Printf("Asum=%.15f Bsum=%.15f k=%d\n\n", bestAsum, bestBsum, bestK)
+@<Recompute in high precision and print@>=
+fmt.Printf("\n[high-precision check (math/big, 256 bits)]\n")
+for i, g := range parts {
+	fmt.Printf("%2d: sum1 - sum2 = %s\n", i+1, bigDiff(g).Text('e', 30))
 }
-
-fmt.Printf("Group1 (%d): %v\n  sum = %.15f\n", len(group), group, sumG)
-fmt.Printf("Group2 (%d): %v\n  sum = %.15f\n", len(other), other, sumO)
-
-if *verbose {
-	fmt.Printf("\n[high-precision verification (math/big, 200-bit)]\n")
-	fmt.Printf("sum1 = %s\n", bigG.Text('f', 40))
-	fmt.Printf("sum2 = %s\n", bigO.Text('f', 40))
-	fmt.Printf("sum1 - sum2 = %s\n", bigDiff.Text('e', 6))
-}
+g := realize(best[1])[0]
+fmt.Printf("runner-up: sum1 - sum2 = %s\n  %v\n", bigDiff(g).Text('e', 30), g)
 
 @* Index.
