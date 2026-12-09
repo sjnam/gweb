@@ -10,7 +10,8 @@ ROOT := $(abspath ..)
 
 GTANGLE   ?= $(ROOT)/bin/gtangle
 GWEAVE    ?= $(ROOT)/bin/gweave
-TEXENGINE ?= pdftex
+# A web that draws its figures with luamplib needs LuaTeX; the rest use pdfTeX.
+TEXENGINE ?= $(shell grep -q luamplib $(NAME).gw 2>/dev/null && echo luatex || echo pdftex)
 
 # Let the TeX engine find gwebmac.tex.
 export TEXINPUTS := $(ROOT):$(TEXINPUTS)
