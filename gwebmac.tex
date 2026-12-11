@@ -96,8 +96,8 @@
 \def\vc@lon#1#2{%
   \setbox\z@\hbox{$\m@th#1{:}$}%
   \setbox\tw@\hbox{$\m@th#1{=}$}%
-  \dimen@=\ht\tw@   \advance\dimen@  -\dp\tw@   % = 의 (ht-dp)
-  \dimen@ii=\ht\z@  \advance\dimen@ii-\dp\z@    % : 의 (ht-dp)
+  \dimen@=\ht\tw@   \advance\dimen@  -\dp\tw@   % (ht-dp) of =
+  \dimen@ii=\ht\z@  \advance\dimen@ii-\dp\z@    % (ht-dp) of :
   \advance\dimen@ -\dimen@ii
   \advance\dimen@ .32\ht\tw@
   \raise.5\dimen@\box\z@}
