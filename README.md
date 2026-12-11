@@ -55,10 +55,11 @@ and [Noto Sans Mono CJK KR][noto-mono].
 
 ## Examples and related projects
 
-Small examples are in [examples/](examples). Larger work, mostly Knuth's programs
-translated into Go with Korean commentary:
+Small examples are in [examples/](examples), and eighteen more, most of them ports of
+Knuth's CWEB programs, are in [gweb-examples](https://github.com/sjnam/gweb-examples),
+all in English, each with its typeset PDF. Larger work, Knuth's programs translated
+into Go with Korean commentary:
 
-* [gweb-examples](https://github.com/sjnam/gweb-examples) — some forty literate programs
 * [go-tex](https://github.com/sjnam/go-tex) — *TeX: The Program*
 * [go-mf](https://github.com/sjnam/go-mf) — *METAFONT: The Program*
 * [go-mmix](https://github.com/sjnam/go-mmix) — MMIXware

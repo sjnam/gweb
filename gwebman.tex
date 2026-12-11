@@ -406,10 +406,10 @@ typefaces. Take the fonts from the
 \pdfURL{noto-cjk releases}{https://github.com/notofonts/noto-cjk/releases}, in the
 packages whose names end in \cw{CJKkr}. The smaller \cw{NotoSerifKR} and
 \cw{NotoSansKR} will not do: their fonts go by other names, so \cw{luatex} does not
-find them. The webs of
-\pdfURL{gweb-examples}{https://github.com/sjnam/gweb-examples} are all built this
-way, and \cw{kotexgweb.tex} is the file to copy as a model for a language of
-your own.
+find them. The Korean projects listed at the end of {\it The bundled
+examples\/}, \pdfURL{go-tex}{https://github.com/sjnam/go-tex} among them, are
+all built this way, and \cw{kotexgweb.tex} is the file to copy as a model for a
+language of your own.
 
 \chapter{Running the programs}
 \begincode
@@ -561,8 +561,10 @@ variant.
 
 \noindent \cw{make test} (the non-\cw{-short} run) tangles every example and
 \cw{go build}s the result, so the examples are guaranteed to stay compilable.
-More \.{GWEB} examples are collected in the companion repository
-\pdfURL{gweb-examples}{https://github.com/sjnam/gweb-examples}.
+Eighteen more \.{GWEB} examples, most of them ports of Knuth's \.{CWEB}
+programs, are collected in the companion repository
+\pdfURL{gweb-examples}{https://github.com/sjnam/gweb-examples}, all in English
+and each with its typeset PDF.
 
 \noindent Four larger projects carry whole Knuth programs into \.{GWEB}, each a
 Korean translation that turns his Pascal (or \CEE/) into \GO/ section by section,
