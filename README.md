@@ -47,7 +47,7 @@ and [Noto Sans Mono CJK KR][noto-mono].
 ## Documentation
 
 * **Manual** — [gwebman.tex](gwebman.tex) (`make manual`), or in Korean
-  [gwebman-ko.tex](gwebman-ko.tex) (`make manual-ko`)
+  [gwebman-ko.tex](korean/gwebman-ko.tex) (`make manual-ko`)
 * **File format** — [format.md](format.md), every control code
 * **Editor support** — [editors/vscode](editors/vscode), a VS Code extension;
   [editors/emacs](editors/emacs), an Emacs mode; [editors/vim](editors/vim), a Vim

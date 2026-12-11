@@ -390,8 +390,9 @@ at 기호는 \cw{@@}로 쓰고(\cw{.gw}의 보통 탈출 방식이다), \cw{\cha
 gweave foo.gw
 luatex foo.tex
 |endcode
-파일 \cw{kotexgweb.tex}는 \cw{luatexko}와 Noto Serif/Sans CJK\thinspace KR
-글꼴을 불러들이고, \cw{gweave}의 문구를 한국어로 옮긴다. 파란 상호 참조
+파일 \cw{kotexgweb.tex}는 다른 한글 파일들과 함께 디렉터리 \cw{korean/}에
+있고, \cw{./install.sh}가 \TeX 의 검색 경로에 넣어 준다. 이 파일은 \cw{luatexko}와
+Noto Serif/Sans CJK\thinspace KR 글꼴을 불러들이고, \cw{gweave}의 문구를 한국어로 옮긴다. 파란 상호 참조
 링크와 북마크 개요는 \cw{gwebmac} 자체 덕분에 \cw{luatex}에서도 이미
 동작한다(위의 {\it 하이퍼링크와 북마크\/} 참고). 파일 \cw{kotexgweb.tex}가
 더하는 것은 한글 개요 제목에 필요한 UTF-16BE 변환뿐이다. 명령 \cw{gweave}

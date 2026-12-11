@@ -78,8 +78,8 @@ cp gwebmac.tex "$GWEBMACDIR/gwebmac.tex"
 # Korean (luatexko) support: kotexgweb.tex is loaded from a .gw file's limbo,
 # and it \inputs hangulfont.tex, so both must sit on TeX's search path.
 # Harmless to install even if you never write Korean webs.
-cp kotexgweb.tex "$GWEBMACDIR/kotexgweb.tex"
-cp hangulfont.tex "$GWEBMACDIR/hangulfont.tex"
+cp korean/kotexgweb.tex "$GWEBMACDIR/kotexgweb.tex"
+cp korean/hangulfont.tex "$GWEBMACDIR/hangulfont.tex"
 [ -f "$TEXMFDIR/ls-R" ] && command -v mktexlsr >/dev/null 2>&1 && mktexlsr "$TEXMFDIR" >/dev/null 2>&1 || true
 
 echo

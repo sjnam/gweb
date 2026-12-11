@@ -1,7 +1,7 @@
 % gwebman.tex -- the GWEB manual.  Process with a TeX engine that can find
-% gwebmac.tex, for example
-%       TEXINPUTS=../tex: pdftex gwebman.tex
-% or simply `make manual' from the top of the repository.
+% gwebmac.tex; at the top of the repository, where it sits beside this file,
+%       pdftex gwebman.tex
+% will do, or simply `make manual'.
 %
 % It is formatted in the manner of Knuth and Levy's cwebman.tex: it loads the
 % GWEB macro package (the same one gweave's output uses) and adds its own
@@ -391,7 +391,9 @@ weave as usual, and process the result with \cw{luatex} rather than \cw{pdftex}:
 gweave foo.gw
 luatex foo.tex
 |endcode
-\cw{kotexgweb.tex} loads \cw{luatexko} and the Noto Serif/Sans CJK\thinspace KR
+\cw{kotexgweb.tex} (in the \cw{korean/} directory, with the other Korean files;
+\cw{./install.sh} puts it on \TeX's search path) loads \cw{luatexko} and the Noto
+Serif/Sans CJK\thinspace KR
 fonts and translates \cw{gweave}'s wording into Korean; the blue cross-reference
 links and the bookmark outline already work under \cw{luatex} through
 \cw{gwebmac} itself (see {\it Hyperlinks and bookmarks\/} above), and

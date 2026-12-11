@@ -77,10 +77,10 @@ manual:
 	@echo "manual: wrote build/gwebman.pdf"
 
 # The manual in Korean, a translation of gwebman.tex. Hangul needs luatex (with
-# luatexko) and the Noto CJK KR fonts that hangulfont.tex names.
+# luatexko) and the Noto CJK KR fonts that korean/hangulfont.tex names.
 manual-ko:
 	@mkdir -p build
-	cd build && TEXINPUTS="$(CURDIR):" luatex -interaction=nonstopmode "$(CURDIR)/gwebman-ko.tex"
+	cd build && TEXINPUTS="$(CURDIR):$(CURDIR)/korean:" luatex -interaction=nonstopmode "$(CURDIR)/korean/gwebman-ko.tex"
 	@echo "manual-ko: wrote build/gwebman-ko.pdf"
 
 test: generate
