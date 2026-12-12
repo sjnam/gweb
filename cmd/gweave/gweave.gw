@@ -589,6 +589,24 @@ func structTagged(t token, prevKind tokKind, prevText string) token {
 	return t
 }
 
+@ A caret does two jobs in \GO/: between operands it is exclusive-or, but before one
+it is the bitwise complement, which \CEE/ writes \.{~}. \.{CWEB} gives the two
+operators different signs, so we must tell them apart too. The spacing has already
+done so: |classify| calls the complement a |catUnary|, and |complemented| has only
+to hand that verdict on to |renderToken|.
+
+A caret that stands alone in a |...| is the exception. Nothing precedes it, so
+|classify| takes it for a sign; but nothing follows it either, and prose that names
+the operator all by itself means exclusive-or, as it always has.
+@<The effective token class@>=
+func complemented(t token, cat spaceCat, prevText string, toks []token, k int) token {
+	alone := prevText == "" && nextSignificant(toks, k+1) < 0
+	if t.kind == tkOp && t.text == "^" && cat == catUnary && !alone {
+		t.kind = tkComplement
+	}
+	return t
+}
+
 @ @<The effective token class@>=
 func (wv *Weaver) lookupFormat(name, qual string) (tokKind, bool) {
 	if qual != "" {
@@ -1033,6 +1051,7 @@ alone.
 blockBrace := t.kind == tkOp && t.text == "{" && in.opensBlock()
 curCat := classify(t, prevSigKind, prevSigText, toks, k,
 	blockBrace, in.top().isBlock, in.inSquareBracket())
+t = complemented(t, curCat, prevSigText, toks, k)
 if atLineStart {
 	indent = in.beginLine(t, toks, k)
 } else if manualGap {
@@ -1142,6 +1161,7 @@ relation, assignment&a wider thick space on each side (|a == b|, |x = y|)\cr
 two adjacent words&a wider text space (|var foo Type|, |n int|), as \.{cweave}\cr
 a name and its type&the same word space, whatever the type opens with (|c *Node|, |p []byte|)\cr
 unary prefix&clings to its operand (|*p|, |-1|, |!done|)\cr
+the \.{~} of a constraint&clings to its type, and is spaced from the left as the type would be (|T ~int|)\cr
 call \.( or empty \.{()}&tight (|f(x)|), as \.{cweave} sets a call\cr
 receiver \.(&a full space (|func (r T)|)\cr
 index \.[, selector \..&tight (|a[i]|, |x.f|)\cr
@@ -1209,6 +1229,7 @@ const (
 	catMapBracket                 // the \.[ following |map| (|lpar|)
 	catOpen                       // a \.( or \.[ opening a type or a grouping, otherwise (|lpar|)
 	catUnary                      // a unary prefix \.\& \.- \.+ \.! \.{<-} \.\^ or a unary \.* (|unop|)
+	catTilde                      // the \.{~} of a type constraint, \.{~int}; or \CEE/'s complement (|unop|)
 	catPtrStar                    // a pointer \.* crammed against an array type (|ubinop|)
 	catSpacedPtr                  // a pointer \.* with a blank before it, \.{p *int} (|ubinop|)
 	catBinop                      // an arithmetic, bitwise, or logical binary operator, or a product \.* (|binop|)
@@ -1327,7 +1348,14 @@ return catOpen
 pointer---crammed against an array type, or spaced by the source---rather than a
 product. |starAfterArrayType| and |pointerStar| are the same judgements the old
 scheme made, now feeding one classification instead of the gap directly.
+
+A \.{~} is always a prefix, so it needs no look behind---and must not take one: in
+\.{[T ~int]} it follows an operand, yet it belongs to the type after it. It gets a
+category of its own, since the gap before it is the one the type itself would take.
 @<Classify a sign or a binary operator@>=
+if cur.text == "~" {
+	return catTilde
+}
 if isSignOp(cur.text) && !isOperandEnd(pk, pt) {
 	return catUnary
 }
@@ -1356,7 +1384,7 @@ otherwise the gap is read off |right|, with the few cases that still look back a
 @<Space code tokens by grammar@>=
 func gapBetween(left, right spaceCat) int {
 	switch left {
-	case catUnary, catPtrStar, catSpacedPtr:
+	case catUnary, catTilde, catPtrStar, catSpacedPtr:
 		return gTight // the operand clings to a unary or pointer operator
 	case catOrdOp:
 		return gTight // \./ is an ordinary atom: its operand clings on the right too
@@ -1400,7 +1428,7 @@ case catLoneBrackets:
 case catUnary, catOpen:
 	return gapAfterCat(left)
 }
-return afterNonOp(left) // a word: identifier, number, string, or keyword
+return afterNonOp(left) // a word: identifier, number, string, or keyword; or a \.{~} and its type
 
 @ |gapBeforeLone| gives the gap before a \.{[]}: tight after any bracket, brace, or
 selector dot (\.{[][]int}, \.{a[i][]}); the word space after a declared name, or a
@@ -1709,6 +1737,8 @@ func renderToken(t token) string {
 		}
 		open, close, body := blockCommentDelims(t.text)
 		return "\\CM{" + open + escComment(body) + close + "}"
+	case tkComplement:
+		return "\\mathord{\\CP}" // a macro, like \.{\\K} and \.{\\AN}, so a document can \.{\\let} it
 	case tkOp:
 		return renderOp(t.text)
 	}
@@ -2022,6 +2052,7 @@ if t.kind == tkSpace || t.kind == tkNewline {
 blockBrace := t.kind == tkOp && t.text == "{" && in.opensBlock()
 curCat := classify(t, prevSigKind, prevSigText, toks, k,
 	blockBrace, in.top().isBlock, in.inSquareBracket())
+t = complemented(t, curCat, prevSigText, toks, k)
 qual := qualifierOf(prevSigKind, prevSigText, prevPrevSigText)
 if t.kind == tkIdent || t.kind == tkBuiltin {
 	def := forceDef
@@ -2940,6 +2971,9 @@ func skipSpace(toks []token, i int) int {
 }
 
 func continuesStmt(t token) bool {
+	if t.kind == tkComplement {
+		return true // an operator still, whatever its kind
+	}
 	if t.kind != tkOp {
 		return false
 	}
@@ -2982,6 +3016,7 @@ const (
 	tkMacro                  // typewriter: an \.{@@d} name or a predeclared constant
 	tkTeXCS                  // \.{@@f name TeX}: set as a custom control sequence
 	tkStructTag              // a field's \.{`...`} tag, backquotes kept but set roman
+	tkComplement             // a unary \.\^, bitwise complement and not exclusive-or
 )
 
 @ A |token| pairs a kind with its text; |lexState| carries the cross-fragment
@@ -3361,8 +3396,9 @@ func escMathOp(s string) string {
 }
 
 @ |renderOp| typesets a \GO/ operator as a single tight math atom, using real math
-symbols where they exist. Because inter-token spacing comes from the source, the
-unary/binary distinction for |*|, |&|, and friends needs no grammar analysis. The
+symbols where they exist. A sign that is sometimes unary and sometimes binary, such
+as |*| or |&|, looks the same either way, so its text is all we need here; the one
+that does not, a unary \.\^, never gets this far (see |complemented|). The
 cases fall into three families, spelled out in the sections just below; an operator
 named in none of them is set from its own characters---a lone byte escaped, a
 longer run set tight.
@@ -3424,6 +3460,8 @@ case "^":
 	return "\\mathord{\\oplus}" // bitwise xor, as \.{CWEB} (a circled plus)
 case "^=":
 	return "\\mathord{\\oplus}\\mathord{=}" // xor-assign: \.{\^} is a circled plus too
+case "~":
+	return "\\mathord{\\sim}" // a constraint's tilde, set as \.{CWEB} sets \CEE/'s complement
 case "&^":
 	return "\\mathord{\\AN}" // bit clear (and-not): its own symbol, and its own macro
 case "&^=":
@@ -4732,6 +4770,63 @@ func TestWeaveCaretOperators(t *testing.T) {
 	}
 	if strings.Contains(out, `\mathord{\&}\mathord{\oplus}`) {
 		t.Errorf("bit clear must be \\AN, not an ampersand-circledplus:\n%s", out)
+	}
+}
+
+@ A unary \.\^ is the complement and shows as \.{\\CP}, whatever stands before it: an
+operator, a bracket, a comma, a keyword, another caret. A binary one is still a
+circled plus, and so is a caret alone in a |...|.
+@(gweave_test.go@>=
+func TestWeaveComplement(t *testing.T) {
+	const cp, xor = `\mathord{\CP}`, `\mathord{\oplus}`
+	for _, c := range []struct {
+		src     string
+		cp, xor int
+	}{
+		{"@@ x\n@@c\nb := a == ^uint32(0)\n", 1, 0},
+		{"@@ x\n@@c\nb := f(^a, ^b)\n", 2, 0},
+		{"@@ x\n@@c\nreturn ^a\n", 1, 0},
+		{"@@ x\n@@c\nb := a ^ ^c\n", 1, 1},
+		{"@@ x\n@@c\nb := f(a) ^ c[0] ^ d\n", 0, 2},
+		{"@@ x\n@@c\nb ^= ^a\n", 1, 1},
+		{"@@ The value |^uint64(0)|.\n@@c\nx\n", 1, 0},
+		{"@@ The operator |^|.\n@@c\nx\n", 0, 1},
+	} {
+		out := weaveString(t, c.src)
+		if n := strings.Count(out, cp); n != c.cp {
+			t.Errorf("%q: %d complements, want %d:\n%s", c.src, n, c.cp, out)
+		}
+		if n := strings.Count(out, xor); n != c.xor {
+			t.Errorf("%q: %d circled pluses, want %d:\n%s", c.src, n, c.xor, out)
+		}
+	}
+}
+
+@ The \.{~} of a type constraint is a similarity sign that clings to its type. On its
+left it takes the gap the bare type would: compare each line with the same one
+without its tildes.
+@(gweave_test.go@>=
+func TestWeaveTilde(t *testing.T) {
+	const tilde = `\mathord{\sim}`
+	for _, src := range []string{
+		"type I interface{ ~int | ~string }",
+		"type I interface {\n\t~int | ~string\n}",
+		"func f[T ~int](x T)",
+		"func f[T ~int | ~string, U any](x T)",
+		"type L[T interface{ ~int }] []T",
+	} {
+		out := weaveString(t, "@@ x\n@@c\n"+src+"\n")
+		if got, want := strings.Count(out, tilde), strings.Count(src, "~"); got != want {
+			t.Errorf("%q: %d similarity signs, want %d:\n%s", src, got, want, out)
+		}
+		bare := weaveString(t, "@@ x\n@@c\n"+strings.ReplaceAll(src, "~", "")+"\n")
+		if strings.ReplaceAll(out, tilde, "") != bare {
+			t.Errorf("%q: spaced unlike the same code without tildes:\n%s\n%s", src, out, bare)
+		}
+	}
+	out := weaveString(t, "@@ x\n@@c\nfunc f[S ~[]E, E any](s S)\n")
+	if want := `\ID{S}$\W $\mathord{\sim}\mathord{[}`; !strings.Contains(out, want) {
+		t.Errorf("want %q in:\n%s", want, out)
 	}
 }
 
