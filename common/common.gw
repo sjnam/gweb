@@ -1,4 +1,3 @@
-@i types.gw
 \def\title{Common code for GTANGLE and GWEAVE (Version 0.11.2)}
 \def\topofcontents{\null\vfill
   \centerline{\titlefont Common code for {\ttitlefont GTANGLE} and
@@ -27,6 +26,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -186,6 +186,31 @@ func (w *Web) at(line int) string {
 		return fmt.Sprintf("%s:%d", w.file, line)
 	}
 	return fmt.Sprintf("line %d", line)
+}
+
+@ |CodeFiles| names the files that hold the web's code, in the order they are
+first met: the web itself, if it has any code, and each file it brings in by
+\.{@@i} that has some. \.{gweave} looks beside them for the tangled \GO/. An
+included file of nothing but macros and format directives is not among them, and
+neither is a change file, though its lines may stand in the code.
+@<Map a combined-source line back to its origin@>=
+func (w *Web) CodeFiles() []string {
+	var files []string
+	for k, s := range w.Sections {
+		if !s.HasCode {
+			continue
+		}
+		end := len(w.locs)
+		if k+1 < len(w.Sections) {
+			end = w.Sections[k+1].Line - 1
+		}
+		for j := s.CodeLine - 1; j >= 0 && j < end && j < len(w.locs); j++ {
+			if loc := w.locs[j]; !loc.changed && !slices.Contains(files, loc.file) {
+				files = append(files, loc.file)
+			}
+		}
+	}
+	return files
 }
 
 @ |DefaultExt| supplies a default extension when the user omits one, so the
@@ -1257,6 +1282,7 @@ package common
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -1638,6 +1664,33 @@ func TestIncludeLineMapping(t *testing.T) {
 	// Section 2 (the \.{@@c} in \.{part.gw}) should map back to \.{part.gw}.
 	if got := w.at(w.Sections[1].Line); !contains(got, "part.gw") {
 		t.Errorf("section 2 origin = %q, want a part.gw location", got)
+	}
+}
+
+@ The files that hold the code are the master and \.{part.gw}, but neither
+\.{limbo.gw}, which has only a directive, nor the change file.
+@(common_test.go@>=
+func TestCodeFiles(t *testing.T) {
+	dir := t.TempDir()
+	var paths []string
+	for _, f := range [][2]string{
+		{"main.gw", "@@i limbo.gw\n@@* Main.\n@@c\npackage main\n@@ Two.\n@@c\ny := 2\n@@i part.gw\n"},
+		{"part.gw", "@@ A section in the included file.\n@@c\nx := 1\n"},
+		{"limbo.gw", "@@s foo.Bar int\n"},
+		{"m.ch", "@@x\ny := 2\n@@y\ny := 22\n@@z\n"},
+	} {
+		p := filepath.Join(dir, f[0])
+		if err := os.WriteFile(p, []byte(f[1]), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		paths = append(paths, p)
+	}
+	w, err := ParseWithChange(paths[0], paths[3])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := w.CodeFiles(); !slices.Equal(got, paths[:2]) {
+		t.Errorf("CodeFiles = %v, want %v", got, paths[:2])
 	}
 }
 

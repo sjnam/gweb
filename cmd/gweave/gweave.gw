@@ -1,4 +1,3 @@
-@i ../../common/types.gw
 \def\title{GWEAVE (Version 0.11.2)}
 \def\topofcontents{\null\vfill
   \centerline{\titlefont The {\ttitlefont GWEAVE} processor}
@@ -33,6 +32,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -49,11 +49,12 @@ import (
 @ The entry point parses the flags and arguments and dispatches to |run|. With
 \.{-version} it just prints the version; otherwise it prints a one-line banner
 to the standard error, in the style of \.{CWEB}, before processing. The flag
-\.{-gotypes} is explained with the type checker it calls in, below.
+\.{-gotypes}, on unless you say \.{-gotypes=false}, is explained with the type
+checker it calls in, below.
 @<The command's entry point@>=
 func main() {
 	outDir := flag.String("o", "", "output directory (default: input file's directory)")
-	goTypes := flag.Bool("gotypes", false, "ask the Go type checker for types and imported constants")
+	goTypes := flag.Bool("gotypes", true, "ask the Go type checker for types and imported constants")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Usage = usage
 	flag.Parse()
@@ -75,7 +76,7 @@ func main() {
 @ Usage.
 @<Print a usage message@>=
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: gweave [-o dir] [-gotypes] file[.gw] [change[.ch]]")
+	fmt.Fprintln(os.Stderr, "usage: gweave [-o dir] [-gotypes=false] file[.gw] [change[.ch]]")
 	flag.PrintDefaults()
 }
 
@@ -139,12 +140,14 @@ webs of mpresty, a server of mine, and found that the list of such directives
 they share had missed five types, |render.Options| among them, which is declared
 in a sibling web. Nobody
 can keep such a list by hand, but the \GO/ type checker knows exactly which names
-are types, since it has to. So with \.{-gotypes}, \.{gweave} type-checks the
+are types, since it has to. So \.{gweave} type-checks the
 package that \.{gtangle} has written beside the web, and sets in bold every
 qualified name |foo.Bar| that resolves to an imported type, and every type
 declared at the package level, even in a file the web does not hold.
+At first this took a flag, \.{-gotypes}, but I soon found myself giving it
+everywhere, so now it is the default, and \.{-gotypes=false} turns it off.
 
-Constants are the same story. Without the flag, a constant the web declares
+Constants are the same story. Without the checker, a constant the web declares
 follows the rule of \.{cweave}, typewriter for a name in capitals and italic for
 the rest, and an imported one is italic unless an \.{@@d http.StatusOK} asks
 otherwise; in mpresty that took an \.{@@d} for each of them. With the checker
@@ -155,7 +158,7 @@ the package declares, at the package level or in a function, whatever its name.
 
 There is one catch. \.{gweave} formats a name, not a place: a |const n = 3| in
 one function would set in typewriter every |n| of the web, the loop counters
-too. So a constant is left to the rule without the flag when the package also
+too. So a constant is left to the rule without the checker when the package also
 uses its name for something else---a variable, a field, a function, a type, a
 label, even in another scope. A qualified name has no such trouble, since
 |foo.Bar| is all the qualifier |foo| can mean.
@@ -168,10 +171,11 @@ bold already needs nothing more. The bare names are looked up in a copy of the
 formats taken beforehand, since a type |Bar| that the checker itself finds in
 the package must not decide, by the order of a map, how |foo.Bar| comes out. A
 failure is only a warning; the type checker cannot be expected to make sense of
-a package whose \.{.go} is stale or missing, and the web is still woven, as it
-would be without the flag.
+a package whose \.{.go} is stale, and the web is still woven, with whatever
+names could be found.
 @<Format the types and constants that the \GO/ type checker finds@>=
-found, err := goCheckedNames(filepath.Dir(input))
+@<Find the directories |dirs| to check, and the web's |own| \GO/ files@>
+found, err := goCheckedNames(dirs, own)
 if err != nil {
 	fmt.Fprintln(os.Stderr, "gweave: warning: -gotypes:", err)
 }
@@ -183,12 +187,40 @@ for name, kind := range found {
 	}
 }
 
+@ A web may also bring in others by \.{@@i}, as \.{gweb.gw} brings in the webs of
+\.{GWEB} only to print them together; it has no \GO/ beside it, but they do. So
+the checker looks beside every file that holds some of the web's code, and their
+names are put together as if they came from one package. It does not look beside
+a file of nothing but macros and directives, such as the limbo that the webs of a
+module share, which often sits in the directory of some other package. The webs of
+\.{GWEB} themselves used to share a file of \.{@@s} and \.{@@d} directives,
+\.{types.gw}, and this is what let me throw it away.
+
+The checker is also told, in |own|, which \GO/ files are the web's own, the
+default \.{.go} of each file that holds its code and the outputs of
+\.{@@(file@@>=}, for the sake of a directory that holds several programs.
+@<Find the directories |dirs| to check, and the web's |own| \GO/ files@>=
+var dirs []string
+own := map[string]bool{}
+for _, file := range append([]string{input}, w.CodeFiles()...) {
+	own[filepath.Clean(strings.TrimSuffix(file, filepath.Ext(file))+".go")] = true
+	dir := filepath.Dir(file)
+	if slices.Contains(dirs, dir) {
+		continue
+	}
+	dirs = append(dirs, dir)
+	for name := range wv.isFile {
+		own[filepath.Join(dir, name)] = true
+	}
+}
+
 @ |goCheckedNames| returns, for each name of a type or a constant found in the
-\GO/ files in |dir|, the class to set it in: |tkBuiltin|, what \.{@@s name int}
+\GO/ files in |dirs|, the class to set it in: |tkBuiltin|, what \.{@@s name int}
 gives, or |tkMacro|, what \.{@@d name} gives. With them comes an error that is
 only for reporting: the names it could find come back even so. The type checker
-reports every error it meets, and I keep the first one, counting the rest; an
-error seen again in another pass, as described below, is not counted twice.
+reports every error it meets, and |note| keeps the first one, counting the rest; an
+error seen again in another pass, as described below, is not counted twice. The
+paths in |own| are those of the files that the web itself tangles to.
 
 The files are parsed once, but type-checked once for each operating system they
 are written for. A file like \.{confine\_linux.go} is not built on a Mac, and
@@ -196,16 +228,26 @@ its |unix.LandlockRulesetAttr| would never be found if only the host system were
 asked; so the host system, and every system named by a file name or a build
 constraint, gets a pass of its own. The architecture is always the host's.
 @<Ask the \GO/ type checker for the names of types and constants@>=
-func goCheckedNames(dir string) (map[string]tokKind, error) {
+func goCheckedNames(dirs []string, own map[string]bool) (map[string]tokKind, error) {
 	fset := gotoken.NewFileSet()
-	@<Parse the \GO/ files in |dir|, and gather the systems they are built for@>
 	seen := map[string]tokKind{}
-	consts := map[string]bool{} // names the package gives to constants
-	others := map[string]bool{} // names it gives to anything else
+	consts := map[string]bool{} // names the packages give to constants
+	others := map[string]bool{} // names they give to anything else
 	errs := map[string]bool{}
 	var firstErr error
-	for _, goos := range systems {
-		@<Type-check the packages in |dir| as built for |goos|@>
+	note := func(err error) {
+		if !errs[err.Error()] {
+			errs[err.Error()] = true
+			if firstErr == nil {
+				firstErr = err
+			}
+		}
+	}
+	for _, dir := range dirs {
+		@<Parse the \GO/ files in |dir|, and gather the systems they are built for@>
+		for _, goos := range systems {
+			@<Type-check the packages in |dir| as built for |goos|@>
+		}
 	}
 	@<Note each name in |consts| that is not in |others|@>
 	if len(errs) > 1 {
@@ -215,21 +257,22 @@ func goCheckedNames(dir string) (map[string]tokKind, error) {
 }
 
 @ A \GO/ file that does not parse means the tangled code is broken, and then
-there is nothing to ask the type checker.
+there is nothing to ask the type checker about this directory. Nor is there if
+\.{gtangle} has written no \GO/ here, but that is no error: a web may be woven
+without ever being tangled, as \.{gweb.gw} is.
 @<Parse the \GO/ files in |dir|, and gather the systems they are built for@>=
 paths, err := filepath.Glob(filepath.Join(dir, "*.go"))
 if err != nil {
-	return nil, err
-}
-if len(paths) == 0 {
-	return nil, fmt.Errorf("no Go files in %s; run gtangle first", dir)
+	note(err)
 }
 var files []*ast.File
 sys := map[string]bool{build.Default.GOOS: true}
 for _, p := range paths {
 	f, err := parser.ParseFile(fset, p, nil, parser.ParseComments)
 	if err != nil {
-		return nil, err
+		note(err)
+		files = nil
+		break
 	}
 	files = append(files, f)
 	@<Add to |sys| each system that |p| or its build constraints name@>
@@ -307,9 +350,35 @@ for i, f := range files {
 	pkgs[f.Name.Name] = append(pkgs[f.Name.Name], f)
 }
 for _, pkg := range order {
+	@<If |pkg| is several programs, keep only the web's own files@>
 	@<Type-check the files of |pkg|, noting the names in |seen|@>
 }
 build.Default = saved
+
+@ The examples of \.{GWEB} live in one directory, each a program of its own with
+its own |main|, and people keep their small programs like that, running them one
+at a time with \.{go run wc.go}. Such a directory is no package. Checked as one, it
+would fail with |main| redeclared, and worse, a type or constant of one program
+would set its class in all the others. So when more than one file declares the
+function |main|, only the files that this web tangles to are checked. The name of
+a file comes from |fset.File|, since |fset.Position| would follow the
+\.{//line} directives back to the web.
+@<If |pkg| is several programs, keep only the web's own files@>=
+var mains int
+var ours []*ast.File
+for _, f := range pkgs[pkg] {
+	if own[fset.File(f.Package).Name()] {
+		ours = append(ours, f)
+	}
+	for _, d := range f.Decls {
+		if fn, ok := d.(*ast.FuncDecl); ok && fn.Recv == nil && fn.Name.Name == "main" {
+			mains++
+		}
+	}
+}
+if pkg == "main" && mains > 1 {
+	pkgs[pkg] = ours
+}
 
 @ The type checker goes on after an error, and what it has resolved by then is
 still good.
@@ -321,14 +390,7 @@ info := &types.Info{
 conf := types.Config{
 	Importer:    imp,
 	FakeImportC: true,
-	Error: func(err error) {
-		if !errs[err.Error()] {
-			errs[err.Error()] = true
-			if firstErr == nil {
-				firstErr = err
-			}
-		}
-	},
+	Error:       note,
 }
 p, _ := conf.Check(pkg, fset, pkgs[pkg], info)
 @<Note each type declared at the package level of |p|@>
@@ -356,8 +418,8 @@ for id, obj := range info.Defs {
 	}
 }
 
-@ The constants are decided only when every pass is done, since another system
-or the external tests may give a name to something else. A name that is a type
+@ The constants are decided only when every pass is done, since another system,
+the external tests, or another directory may give a name to something else. A name that is a type
 somewhere is no constant's, and already has its class.
 @<Note each name in |consts| that is not in |others|@>=
 for name := range consts {
@@ -5226,7 +5288,7 @@ func TestWeaveQualifiedFormat(t *testing.T) {
 	}
 }
 
-@ The tests of \.{-gotypes} need a module on disk, whose web \.{m.gw} has been
+@ The tests of the type checker need a module on disk, whose web \.{m.gw} has been
 tangled already: |goTypesModule| writes one and returns the web's directory. Its
 |a.Opt| is a type of a sibling package, |a.Max| a constant, and |a.V| a variable;
 |strings.Builder| and the constant |math.Pi| come from the standard library, and
@@ -5290,7 +5352,7 @@ the package's own, and the constants, imported or not; it passes over the
 variable, and over the constant |n|, whose name a variable shares.
 @(gweave_test.go@>=
 func TestGoCheckedNames(t *testing.T) {
-	got, err := goCheckedNames(goTypesModule(t))
+	got, err := goCheckedNames([]string{goTypesModule(t)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -5304,7 +5366,39 @@ func TestGoCheckedNames(t *testing.T) {
 	}
 }
 
-@ Woven with \.{-gotypes}, the web sets |strings.Builder| in bold and |a.Max|,
+@ Two programs in one directory are checked apart: |p| gets its own type |pt|, even
+from its test file, and nothing of |q|, whose |main| would otherwise be an error
+and whose constant |limit| has the name of nothing in |p|. A directory with no
+\GO/ in it has no names to give, and that is no error either.
+@(gweave_test.go@>=
+func TestGoCheckedNamesApart(t *testing.T) {
+	dir := t.TempDir()
+	if got, err := goCheckedNames([]string{dir}, nil); err != nil || len(got) != 0 {
+		t.Errorf("with no Go files, goCheckedNames = %v, %v", got, err)
+	}
+	own := map[string]bool{}
+	for name, text := range map[string]string{
+		"p.go":      "package main\n\ntype pt int\n\nfunc main() {}\n",
+		"p_test.go": "package main\n\ntype ptTest pt\n",
+		"q.go":      "package main\n\nconst limit = 2\n\nfunc main() {}\n",
+	} {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		own[path] = name[0] == 'p'
+	}
+	got, err := goCheckedNames([]string{dir}, own)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]tokKind{"pt": tkBuiltin, "ptTest": tkBuiltin}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("goCheckedNames = %v, want %v", got, want)
+	}
+}
+
+@ Woven with the type checker's help, the web sets |strings.Builder| in bold and |a.Max|,
 |math.Pi|, |limit|, and |step| in typewriter, though no directive asks for it;
 |a.V| and |n| stay italic, and so does |a.Opt|, by \.{@@f Opt x}.
 @(gweave_test.go@>=
@@ -5334,6 +5428,49 @@ func TestWeaveGoTypes(t *testing.T) {
 	}
 	if strings.Contains(out, `\MAC{n}`) {
 		t.Errorf("n names a variable too, and should stay italic:\n%s", out)
+	}
+}
+
+@ A master web that only includes others has its names from the \GO/ beside them:
+|strings.Builder| comes out in bold, and |limit| in typewriter. The included
+\.{d/limbo.gw} holds nothing but a directive, so the constant |V| of the package
+beside it is not looked up, and the variable |a.V| stays italic. The directory of
+\.{bad.gw} has \GO/ that does not parse, which must not cost the names of the
+others.
+@(gweave_test.go@>=
+func TestWeaveGoTypesIncluded(t *testing.T) {
+	root := filepath.Dir(goTypesModule(t))
+	for name, text := range map[string]string{
+		"all.gw":     "@@i d/limbo.gw\n@@i bad/bad.gw\n@@i m/m.gw\n",
+		"bad/bad.gw": "@@ Bad.\n@@<Bad@@>=\nbad()\n",
+		"bad/bad.go": "package bad\n\nfunc {\n",
+		"d/limbo.gw": "@@s foo.Bar int\n",
+		"d/d.go":     "package d\n\nconst V = 1\n",
+	} {
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := run(filepath.Join(root, "all.gw"), "", "", true); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(root, "all.tex"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := string(b)
+	for _, c := range []string{
+		`\ID{strings}\mathord{.}\KW{Builder}`,
+		`\MAC{limit}`,
+		`\ID{a}\mathord{.}\ID{V}`,
+	} {
+		if !strings.Contains(out, c) {
+			t.Errorf("missing %s:\n%s", c, out)
+		}
 	}
 }
 

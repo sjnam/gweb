@@ -197,6 +197,10 @@
 \cw{@f}/\cw{@s}로 바꿀 수 있다. 이를테면 \cw{@f Name int}는 \cw{Name}을 억지로
 굵게 찍고, \cw{@f Name x}(아무 보통 식별자)는 평범한 이탤릭으로 되돌린다.
 
+여기까지는 \cw{gweave}가 웹만 보고 아는 것이다. 웹을 tangle해 두었으면 \GO/의
+타입 검사기가 다른 패키지의 형과 상수까지 알려 주고, 상수는 대문자 이름이
+아니어도 모두 타자체로 찍는다. {\it 프로그램 실행하기\/}를 보라.
+
 이런 지시자는 패키지나 리시버로 {\it 한정\/}할 수 있다. 지시자
 \cw{@s foo.Bar int}는 \cw{foo.Bar}로 쓴 \cw{Bar}만 정한다. 그래서 우연히 이름이
 같은 \cw{abc.Bar}(어떤 \cw{abc}의 필드 \cw{Bar})나 그냥 \cw{Bar}는 건드리지
@@ -415,7 +419,7 @@ Noto Serif/Sans CJK\thinspace KR 글꼴을 불러들이고, \cw{gweave}의 문�
 \chapter{프로그램 실행하기}
 \begincode
 gtangle [-o dir] file[.gw] [change[.ch]]
-gweave  [-o dir] [-gotypes] file[.gw] [change[.ch]]
+gweave  [-o dir] [-gotypes=false] file[.gw] [change[.ch]]
 |endcode
 확장자 \cw{.gw}는, 그리고 변경 파일의 \cw{.ch}도 빼도 된다. 이름만 주면
 언제나 \cw{.gw} 웹을 읽고, 확장자까지 적은 이름은 적은 그대로 읽는다. 옵션
@@ -423,7 +427,7 @@ gweave  [-o dir] [-gotypes] file[.gw] [change[.ch]]
 도구는 실행하면서 한 줄짜리 머리말을 찍고, 이어서 별표 절마다
 \cw{*}{\it n\/} 진행 표시를 찍는다. \.{CWEB}의 도구와 같다.
 
-옵션 \cw{-gotypes}를 주면 \cw{gweave}는 \cw{gtangle}이 웹 옆에 써 둔 \GO/를
+명령 \cw{gweave}는 \cw{gtangle}이 웹 옆에 써 둔 \GO/를
 타입 검사하고, 거기서 찾은 자료형을 모두 굵게 찍는다. 가져온 자료형을 가리키는
 \cw{http.Request} 같은 한정된 이름도, 패키지가 선언한 자료형도 그렇다. 웹에
 들지 않은 파일에서 선언했어도 마찬가지다. 또 가져온 상수를 가리키는
@@ -432,8 +436,12 @@ gweave  [-o dir] [-gotypes] file[.gw] [change[.ch]]
 함수, 자료형에도 쓰면 그 상수는 앞에서 말한 규칙을 그대로 따른다. 명령
 \cw{gweave}는 이름이 나오는 곳마다 똑같이 찍기 때문이다. 그래서 \cw{@s foo.Bar int}나 \cw{@d foo.Baz}를 손으로
 적을 일이 없다. 직접 적은 \cw{@f}, \cw{@s}, \cw{@d}는 여전히 검사기를 이긴다. 검사기는
-\cw{.go}를 읽으므로 먼저 tangle해야 한다. 파일 \cw{foo\_linux.go}처럼 다른
-시스템에서만 빌드하는 파일은 그 시스템에 맞춰 검사한다.
+\cw{.go}를 읽으므로 먼저 tangle해야 한다. 읽을 \cw{.go}가 없으면 \cw{gweave}는
+검사기 없이 조판하고, \GO/에 오류가 있으면 첫 오류를 경고로 알리고 계속한다. 파일 \cw{foo\_linux.go}처럼 다른
+시스템에서만 빌드하는 파일은 그 시스템에 맞춰 검사한다. 다른 웹을 \cw{@i}로
+불러오는 웹이면 불러온 웹마다 그 옆에 있는 \GO/를 검사한다. 저마다 \cw{main}이 있는
+프로그램 여럿이 한 디렉터리에 있으면, 그 웹에서 tangle한 파일만 검사한다. 검사기를
+끄려면 옵션 \cw{-gotypes=false}를 준다.
 
 명령 \cw{gtangle}은 tangle한 \GO/에 언제나 \cw{//line} 지시문을 넣는다.
 \.{CWEB}의 \cw{ctangle}이 언제나 \cw{\#line}을 넣는 것과 같다. 그래서 컴파일러와

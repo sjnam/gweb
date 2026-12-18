@@ -3,8 +3,6 @@
 % it is meant for gweave only (the components are what `make tangle' builds).
 
 @d os.Stdin os.Stdout os.Stderr
-@s testing.T int
-@s strings.Builder int
 
 \def\title{GWEB (Version 0.11.2)}
 \def\topofcontents{\null\vfill

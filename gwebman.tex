@@ -193,6 +193,11 @@ typewriter everywhere it appears. You can override any automatic
 class with \cw{@f}/\cw{@s}---e.g.\ \cw{@f Name int} forces \cw{Name} bold, or
 \cw{@f Name x} (any ordinary identifier) restores plain italic.
 
+That much \cw{gweave} reads off the web alone. When the web has been tangled, the
+\GO/ type checker adds the types and constants of other packages, and sets every
+constant in typewriter, not only those in capitals; see {\it Running the
+programs\/}.
+
 Such a directive may be {\it qualified\/} to a package or receiver. \cw{@s
 foo.Bar int} sets only the \cw{Bar} written as \cw{foo.Bar}, so a coincidental
 \cw{abc.Bar} (a \cw{Bar} field of some \cw{abc})---or a bare \cw{Bar}---is
@@ -418,7 +423,7 @@ language of your own.
 \chapter{Running the programs}
 \begincode
 gtangle [-o dir] file[.gw] [change[.ch]]
-gweave  [-o dir] [-gotypes] file[.gw] [change[.ch]]
+gweave  [-o dir] [-gotypes=false] file[.gw] [change[.ch]]
 |endcode
 The \cw{.gw} extension---and a change file's \cw{.ch}---may be omitted; a bare
 name always means the \cw{.gw} web, and a name given with its extension is read as
@@ -427,7 +432,7 @@ given.
 As each tool runs it prints a one-line banner and then a \cw{*}{\it n\/} progress
 marker for every starred section, as \.{CWEB}'s tools do.
 
-\cw{gweave -gotypes} type-checks the \GO/ that \cw{gtangle} has written beside the
+\cw{gweave} type-checks the \GO/ that \cw{gtangle} has written beside the
 web, and sets in bold every type it finds there: each qualified name such as
 \cw{http.Request} that names an imported type, and each type the package
 declares, even in a file the web does not hold. It sets in typewriter, too, each
@@ -438,8 +443,15 @@ also gives that name to a variable, a field, a function, or a type, since
 of {\it Types and constants are classified automatically\/}. So no \cw{@s foo.Bar int} or
 \cw{@d foo.Baz} need be written by hand; an explicit \cw{@f}, \cw{@s}, or \cw{@d}
 still overrules the checker. Tangle
-first, since the checker reads the \cw{.go}; a file built only for some other
-system, like \cw{foo\_linux.go}, is checked as built for that system.
+first, since the checker reads the \cw{.go}; if there is none, \cw{gweave} does
+without the checker, and if the \GO/ has errors, it warns of the first and goes on.
+A file built only for some other
+system, like \cw{foo\_linux.go}, is checked as built for that system. For
+a web that brings in others by \cw{@i}, it is the \GO/ beside each of them that is
+checked. In a
+directory that holds several programs, each with its own \cw{main}, only the files
+that the web itself tangles to are checked. The option \cw{-gotypes=false} turns
+the checker off.
 
 \cw{gtangle} always emits \cw{//line} directives in the tangled \GO/---as \.{CWEB}'s
 \cw{ctangle} always emits \cw{\#line}---so the compiler, \cw{go vet}, and panic

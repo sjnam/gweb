@@ -9,15 +9,6 @@
 % the end of gweb.gw, so here we strip the three. Each index section's text names
 % its own web, so no @x block below can match another's. Apply with
 % `gweave gweb.gw gweb.ch'; `make selfdoc' does this for you.
-%
-% Only the \def block is matched here---never the `@i types.gw' line above it.
-% Changes are matched after @i includes are expanded (see the Change files
-% section of common.gw), so by matching time that line is gone, replaced by the
-% contents of types.gw; an @x block naming it can never match. Spelling out
-% those contents instead would work, but then this file would have to mirror
-% types.gw forever and would break every time it changed. Leaving the include
-% alone costs nothing: types.gw holds only @d and @s format hints, which are
-% invisible and harmless when the three webs each bring in a copy.
 
 % ---- common.gw ----------------------------------------------------------------
 @x

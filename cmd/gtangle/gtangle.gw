@@ -1,4 +1,3 @@
-@i ../../common/types.gw
 \def\title{GTANGLE (Version 0.11.2)}
 \def\topofcontents{\null\vfill
   \centerline{\titlefont The {\ttitlefont GTANGLE} processor}
@@ -324,7 +323,6 @@ func thinLineMarks(src []byte) []byte {
 directive, those that hold an inline \.{/*line*/} directive (an expansion inside a
 line, which resets the count partway along it), and whether the scan was clean
 enough to trust.
-@d gotoken.Position gotoken.EOF gotoken.COMMENT
 @<Render and gofmt one output@>=
 func lineMarkLines(src []byte) (map[int]bool, map[int]bool, bool) {
 	fset := gotoken.NewFileSet()

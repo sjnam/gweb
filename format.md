@@ -119,6 +119,12 @@ index, exactly as `cweave` does. A change confined to limbo marks nothing.
   `TRAP`, `MAX_N`, but not `N` — is set in typewriter, as `cweave` sets a name in
   capitals; any other `const` name, whether or not it is declared with `iota`, is
   an ordinary italic identifier. List a name in `@d` to set it in typewriter.
+* That is what `gweave` can tell from the web alone. If `gtangle` has already
+  written the `.go` beside the web, `gweave` also runs the Go type checker on it:
+  imported types (`http.Request`) and every package-level type come out bold, and
+  imported constants (`http.StatusOK`) and every constant the package declares come
+  out in typewriter, with no `@s` or `@d` needed. An explicit `@f`, `@s`, or `@d`
+  still wins, and `gweave -gotypes=false` turns the checker off.
 * `@f a b` makes `gweave` typeset identifier `a` in the class of `b` — most
   usefully `@f MyType int` to set a user type in bold like a predeclared type, or
   `@f Name x` (any ordinary identifier) to override the automatic classification
