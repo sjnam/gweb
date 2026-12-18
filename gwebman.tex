@@ -194,9 +194,8 @@ class with \cw{@f}/\cw{@s}---e.g.\ \cw{@f Name int} forces \cw{Name} bold, or
 \cw{@f Name x} (any ordinary identifier) restores plain italic.
 
 That much \cw{gweave} reads off the web alone. When the web has been tangled, the
-\GO/ type checker adds the types and constants of other packages, and sets every
-constant in typewriter, not only those in capitals; see {\it Running the
-programs\/}.
+\GO/ type checker adds the types and constants of other packages, and one-letter
+constants such as \cw{N}; see {\it Running the programs\/}.
 
 Such a directive may be {\it qualified\/} to a package or receiver. \cw{@s
 foo.Bar int} sets only the \cw{Bar} written as \cw{foo.Bar}, so a coincidental
@@ -437,12 +436,13 @@ web, and sets in bold every type it finds there: each qualified name such as
 \cw{http.Request} that names an imported type, and each type the package
 declares, even in a file the web does not hold. It sets in typewriter, too, each
 qualified name such as \cw{http.StatusOK} that names an imported constant, and
-every constant the package declares, whatever its name---unless the package
-also gives that name to a variable, a field, a function, or a type, since
-\cw{gweave} formats a name wherever it appears; such a constant keeps the rule
-of {\it Types and constants are classified automatically\/}. A type or a constant
-used without a qualifier, after \cw{import . "net/http"}, is treated like one
-that the package declares. So no \cw{@s foo.Bar int} or
+each constant the package declares whose name has no lowercase letter, even a
+one-letter \cw{N}. Any other constant of the package is italic, as {\it Types and
+constants are classified automatically\/} says, unless \cw{@d} names it. A type or
+a constant from \cw{import . "net/http"} is found too, though it is used without
+a qualifier. But since \cw{gweave} formats a name wherever it appears, the
+checker passes over an unqualified constant if the package also gives its name to
+something else, such as a variable, a field, or a function. So no \cw{@s foo.Bar int} or
 \cw{@d foo.Baz} need be written by hand; an explicit \cw{@f}, \cw{@s}, or \cw{@d}
 still overrules the checker. Tangle
 first, since the checker reads the \cw{.go}; if there is none, \cw{gweave} does

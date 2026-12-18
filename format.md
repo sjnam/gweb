@@ -122,8 +122,9 @@ index, exactly as `cweave` does. A change confined to limbo marks nothing.
 * That is what `gweave` can tell from the web alone. If `gtangle` has already
   written the `.go` beside the web, `gweave` also runs the Go type checker on it:
   imported types (`http.Request`) and every package-level type come out bold, and
-  imported constants (`http.StatusOK`) and every constant the package declares come
-  out in typewriter, with no `@s` or `@d` needed. An explicit `@f`, `@s`, or `@d`
+  imported constants (`http.StatusOK`) and one-letter constants like `N` come out in
+  typewriter, with no `@s` or `@d` needed. The package's other constants keep the
+  rule above. An explicit `@f`, `@s`, or `@d`
   still wins, and `gweave -gotypes=false` turns the checker off.
 * `@f a b` makes `gweave` typeset identifier `a` in the class of `b` — most
   usefully `@f MyType int` to set a user type in bold like a predeclared type, or

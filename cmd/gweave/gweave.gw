@@ -150,16 +150,21 @@ everywhere, so now it is the default, and \.{-gotypes=false} turns it off.
 Constants are the same story. Without the checker, a constant the web declares
 follows the rule of \.{cweave}, typewriter for a name in capitals and italic for
 the rest, and an imported one is italic unless an \.{@@d http.StatusOK} asks
-otherwise; in mpresty that took an \.{@@d} for each of them. With the checker
-there is no need for a naming convention, since it knows which names are
-constants: a qualified name |foo.Bar| that resolves to an imported constant is set
-in typewriter, like the predeclared |true| and |nil|, and so is every constant
-the package declares, at the package level or in a function, whatever its name.
-A type or a constant that comes from an \.{import . "net/http"}, and so is used
-without a qualifier, is treated like one that the package declares.
+otherwise; in mpresty that took an \.{@@d} for each of them. With the checker, a
+qualified name |foo.Bar| that resolves to an imported constant is set
+in typewriter, like the predeclared |true| and |nil|, and so is a constant that
+comes from an \.{import . "net/http"} and is used without a qualifier.
 
-There is one catch. \.{gweave} formats a name, not a place: a |const n = 3| in
-one function would set in typewriter every |n| of the web, the loop counters
+For a while every constant the package declares was set in typewriter too. But a
+|limit| or a |red| of my own is a name like any other in the program, and looks
+better in italic; if I want it otherwise, there is \.{@@d}. So the package's own
+constants keep to names without a lowercase letter, with or without the checker.
+What the checker adds is a constant declared in a file that the web does not hold,
+and a constant of one letter like |N|, which \.{cweave} would leave in italic: here
+it is known to be a constant, and known to be nothing else.
+
+There is one catch. \.{gweave} formats a name, not a place: a |const N = 3| in
+one function would set in typewriter every |N| of the web, the type parameters
 too. So a constant is left to the rule without the checker when the package also
 uses its name for something else---a variable, a field, a function, a type, a
 label, even in another scope. A qualified name has no such trouble, since
@@ -233,7 +238,7 @@ constraint, gets a pass of its own. The architecture is always the host's.
 func goCheckedNames(dirs []string, own map[string]bool) (map[string]tokKind, error) {
 	fset := gotoken.NewFileSet()
 	seen := map[string]tokKind{}
-	consts := map[string]bool{} // names the packages give to constants
+	consts := map[string]bool{} // names the packages give to constants to be set in typewriter
 	others := map[string]bool{} // names they give to anything else
 	errs := map[string]bool{}
 	var firstErr error
@@ -412,13 +417,18 @@ for _, name := range p.Scope().Names() {
 @ An identifier that defines no object comes with |nil|: the name of a package
 clause, and the |x| of a type switch \.{switch x := v.(type)}, whose variables
 are one per clause. The second is surely a variable; the first is the package's
-own name, which no constant should share. Both go into |others|.
+own name, which no constant should share. Both go into |others|, and so does a
+constant whose name has a lowercase letter, since it is set in italic like a
+variable. A name without cased letters, such as one in Hangul, is left in italic
+as |isUpperName| leaves it.
 @<Sort each name that |info| defines into |consts| or |others|@>=
 for id, obj := range info.Defs {
-	if _, ok := obj.(*types.Const); ok {
-		consts[id.Name] = true
+	name := id.Name
+	upper := name == strings.ToUpper(name) && name != strings.ToLower(name)
+	if _, ok := obj.(*types.Const); ok && upper {
+		consts[name] = true
 	} else {
-		others[id.Name] = true
+		others[name] = true
 	}
 }
 
@@ -426,7 +436,8 @@ for id, obj := range info.Defs {
 where otherwise only the names of the imported packages are. So a name that
 resolves to an object of that scope, and is not a package, came from a dot import.
 Only the names in use matter: \.{net/http} alone has hundreds more, which this web
-may give to something of its own.
+may give to something of its own. A constant counts whatever its letters, since it
+is an imported one.
 @<Do the same for each name that a file uses from a dot import@>=
 for _, f := range pkgs[pkg] {
 	ast.Inspect(f, func(n ast.Node) bool {
@@ -453,8 +464,8 @@ for _, f := range pkgs[pkg] {
 }
 
 @ The constants are decided only when every pass is done, since another system,
-the external tests, or another directory may give a name to something else. A name that is a type
-somewhere is no constant's, and already has its class.
+the external tests, or another directory may give a name to something else. A
+name that is a type somewhere is no constant's, and already has its class.
 @<Note each name in |consts| that is not in |others|@>=
 for name := range consts {
 	if !others[name] {
@@ -5327,9 +5338,9 @@ tangled already: |goTypesModule| writes one and returns the web's directory. Its
 |a.Opt| is a type of a sibling package, |a.Max| a constant, and |a.V| a variable;
 |strings.Builder| and the constant |math.Pi| come from the standard library, and
 |syscall.Sysinfo_t| exists only on Linux, from a file only Linux builds. The
-package declares the constants |limit| and, in a function, |step|; it also
-declares a constant |n| in one function and a variable |n| in another. The web
-says \.{@@f Opt x}, which must win.
+package declares the constants |limit| and |N| and, in a function, |step|; it also
+declares a constant |K| in one function and a variable |K| in another. The web
+says \.{@@f Opt x} and \.{@@d step}, which must win.
 @(gweave_test.go@>=
 func goTypesModule(t *testing.T) string {
 	t.Helper()
@@ -5344,21 +5355,21 @@ import (
 
 type local int
 
-const limit = 2
+const limit, N = 2, 5
 
 func main() {
 	const step = 1
 	var o a.Opt
 	var b strings.Builder
 	_, _ = o, b
-	_, _, _, _, _ = a.V, a.Max, math.Pi, limit, step
-	n := 0
-	_ = n
+	_, _, _, _, _, _ = a.V, a.Max, math.Pi, limit, N, step
+	K := 0
+	_ = K
 }
 
 func f() int {
-	const n = 3
-	return n
+	const K = 3
+	return K
 }
 `
 	root := t.TempDir()
@@ -5367,7 +5378,7 @@ func f() int {
 		"a/a.go":       "package a\n\ntype Opt struct{}\n\nconst Max = 3\n\nvar V = 1\n",
 		"m/m.go":       prog,
 		"m/m_linux.go": "package main\n\nimport \"syscall\"\n\nvar _ syscall.Sysinfo_t\n",
-		"m/m.gw":       "@@f Opt x\n@@ Demo.\n@@c\n" + prog,
+		"m/m.gw":       "@@f Opt x\n@@d step\n@@ Demo.\n@@c\n" + prog,
 	}
 	for name, text := range files {
 		path := filepath.Join(root, name)
@@ -5382,8 +5393,9 @@ func f() int {
 }
 
 @ The type checker finds the imported types, on every system the files name, and
-the package's own, and the constants, imported or not; it passes over the
-variable, and over the constant |n|, whose name a variable shares.
+the package's own, the imported constants, and the package's |N|. It passes over
+the variable, over |limit| and |step|, which have lowercase letters, and over the
+constant |K|, whose name a variable shares.
 @(gweave_test.go@>=
 func TestGoCheckedNames(t *testing.T) {
 	got, err := goCheckedNames([]string{goTypesModule(t)}, nil)
@@ -5391,8 +5403,8 @@ func TestGoCheckedNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]tokKind{
-		"a.Max": tkMacro, "a.Opt": tkBuiltin, "limit": tkMacro, "local": tkBuiltin,
-		"math.Pi": tkMacro, "step": tkMacro, "strings.Builder": tkBuiltin,
+		"a.Max": tkMacro, "a.Opt": tkBuiltin, "N": tkMacro, "local": tkBuiltin,
+		"math.Pi": tkMacro, "strings.Builder": tkBuiltin,
 		"syscall.Sysinfo_t": tkBuiltin,
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -5402,7 +5414,7 @@ func TestGoCheckedNames(t *testing.T) {
 
 @ Two programs in one directory are checked apart: |p| gets its own type |pt|, even
 from its test file, and nothing of |q|, whose |main| would otherwise be an error
-and whose constant |limit| has the name of nothing in |p|. A directory with no
+and whose constant |LIMIT| has the name of nothing in |p|. A directory with no
 \GO/ in it has no names to give, and that is no error either.
 @(gweave_test.go@>=
 func TestGoCheckedNamesApart(t *testing.T) {
@@ -5414,7 +5426,7 @@ func TestGoCheckedNamesApart(t *testing.T) {
 	for name, text := range map[string]string{
 		"p.go":      "package main\n\ntype pt int\n\nfunc main() {}\n",
 		"p_test.go": "package main\n\ntype ptTest pt\n",
-		"q.go":      "package main\n\nconst limit = 2\n\nfunc main() {}\n",
+		"q.go":      "package main\n\nconst LIMIT = 2\n\nfunc main() {}\n",
 	} {
 		path := filepath.Join(dir, name)
 		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
@@ -5434,8 +5446,8 @@ func TestGoCheckedNamesApart(t *testing.T) {
 
 @ The names that come from a dot import are found when they are used: the type
 |Box| and the constant |Max|, but not |Spare|, which nothing uses. The constant |Low|
-shares its name with a parameter, and the constant |Do| of |f| with a function from the
-dot import, so neither counts.
+shares its name with a parameter, and the constant |DO| of |f| with a function from
+the dot import, so neither counts.
 @(gweave_test.go@>=
 func TestGoCheckedNamesDotImport(t *testing.T) {
 	root := t.TempDir()
@@ -5447,7 +5459,7 @@ type Box struct{}
 
 const Max, Low, Spare = 3, 2, 1
 
-func Do() {}
+func DO() {}
 `,
 		"m/m.go": `package m
 
@@ -5458,11 +5470,11 @@ var b Box
 var n = Max + Low
 
 func f(Low int) int {
-	const Do = 1
-	return Do + Low
+	const DO = 1
+	return DO + Low
 }
 
-func g() { Do() }
+func g() { DO() }
 `,
 	} {
 		path := filepath.Join(root, name)
@@ -5484,8 +5496,9 @@ func g() { Do() }
 }
 
 @ Woven with the type checker's help, the web sets |strings.Builder| in bold and |a.Max|,
-|math.Pi|, |limit|, and |step| in typewriter, though no directive asks for it;
-|a.V| and |n| stay italic, and so does |a.Opt|, by \.{@@f Opt x}.
+|math.Pi|, and |N| in typewriter, though no directive asks for it, and |step| by
+\.{@@d step}; |a.V|, |limit|, and |K| stay italic, and so does |a.Opt|, by
+\.{@@f Opt x}.
 @(gweave_test.go@>=
 func TestWeaveGoTypes(t *testing.T) {
 	dir := goTypesModule(t)
@@ -5501,9 +5514,10 @@ func TestWeaveGoTypes(t *testing.T) {
 		`\ID{strings}\mathord{.}\KW{Builder}`,
 		`\ID{a}\mathord{.}\MAC{Max}`,
 		`\ID{math}\mathord{.}\MAC{Pi}`,
-		`\MAC{limit}`,
+		`\MAC{N}`,
 		`\MAC{step}`,
-		`\ID{n}`,
+		`\ID{limit}`,
+		`\ID{K}`,
 		`\ID{a}\mathord{.}\ID{V}`,
 		`\ID{a}\mathord{.}\ID{Opt}`,
 	} {
@@ -5511,13 +5525,13 @@ func TestWeaveGoTypes(t *testing.T) {
 			t.Errorf("missing %s:\n%s", c, out)
 		}
 	}
-	if strings.Contains(out, `\MAC{n}`) {
-		t.Errorf("n names a variable too, and should stay italic:\n%s", out)
+	if strings.Contains(out, `\MAC{K}`) {
+		t.Errorf("K names a variable too, and should stay italic:\n%s", out)
 	}
 }
 
 @ A master web that only includes others has its names from the \GO/ beside them:
-|strings.Builder| comes out in bold, and |limit| in typewriter. The included
+|strings.Builder| comes out in bold, and |N| in typewriter. The included
 \.{d/limbo.gw} holds nothing but a directive, so the constant |V| of the package
 beside it is not looked up, and the variable |a.V| stays italic. The directory of
 \.{bad.gw} has \GO/ that does not parse, which must not cost the names of the
@@ -5550,7 +5564,7 @@ func TestWeaveGoTypesIncluded(t *testing.T) {
 	out := string(b)
 	for _, c := range []string{
 		`\ID{strings}\mathord{.}\KW{Builder}`,
-		`\MAC{limit}`,
+		`\MAC{N}`,
 		`\ID{a}\mathord{.}\ID{V}`,
 	} {
 		if !strings.Contains(out, c) {
