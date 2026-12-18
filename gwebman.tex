@@ -429,8 +429,14 @@ marker for every starred section, as \.{CWEB}'s tools do.
 \cw{gweave -gotypes} type-checks the \GO/ that \cw{gtangle} has written beside the
 web, and sets in bold every type it finds there: each qualified name such as
 \cw{http.Request} that names an imported type, and each type the package
-declares, even in a file the web does not hold. So no \cw{@s foo.Bar int} need be
-written by hand; an explicit \cw{@f} or \cw{@s} still overrules the checker. Tangle
+declares, even in a file the web does not hold. It sets in typewriter, too, each
+qualified name such as \cw{http.StatusOK} that names an imported constant, and
+every constant the package declares, whatever its name---unless the package
+also gives that name to a variable, a field, a function, or a type, since
+\cw{gweave} formats a name wherever it appears; such a constant keeps the rule
+of {\it Types and constants are classified automatically\/}. So no \cw{@s foo.Bar int} or
+\cw{@d foo.Baz} need be written by hand; an explicit \cw{@f}, \cw{@s}, or \cw{@d}
+still overrules the checker. Tangle
 first, since the checker reads the \cw{.go}; a file built only for some other
 system, like \cw{foo\_linux.go}, is checked as built for that system.
 

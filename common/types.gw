@@ -18,3 +18,4 @@
 @s types.Object int
 @s types.PkgName int
 @s types.TypeName int
+@s types.Const int
