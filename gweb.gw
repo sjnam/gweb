@@ -4,11 +4,11 @@
 
 @d os.Stdin os.Stdout os.Stderr
 
-\def\title{GWEB (Version 0.11.2)}
+\def\title{GWEB (Version 0.12.0)}
 \def\topofcontents{\null\vfill
   \centerline{\titlefont Literate programming system for the Go}
   \vskip 15pt
-  \centerline{(Version 0.11.2)}
+  \centerline{(Version 0.12.0)}
   \vfill}
 \def\botofcontents{\vfill\centerline{\smallfont
   Soojin Nam, 2026. Released into the public domain.}}
