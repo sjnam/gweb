@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-const Version = "0.12.0"
+const Version = "0.12.1"
 
 //line common/common.gw:48
 type Format struct {
