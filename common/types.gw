@@ -8,3 +8,13 @@
 @s common.Web int
 @s common.Format int
 @s common.Section int
+@s common.Atom int
+@s ast.File int
+@s ast.Ident int
+@s ast.Node int
+@s ast.SelectorExpr int
+@s types.Config int
+@s types.Info int
+@s types.Object int
+@s types.PkgName int
+@s types.TypeName int
