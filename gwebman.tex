@@ -51,7 +51,7 @@
 \def\endcode{\endgroup\medskip\noindent}
 
 %---running heads, in the manner of cwebman ---
-\def\runninghead{{\ninett GWEB} USER MANUAL (VERSION 0.11.1)}
+\def\runninghead{{\ninett GWEB} USER MANUAL (VERSION 0.11.2)}
 \def\lheader{\mainfont\folio\hfil{\sc\runninghead}\hfil}
 \def\rheader{\hfil{\sc\runninghead}\hfil\mainfont\folio}
 
@@ -63,7 +63,7 @@
 \vskip 6pt
 \centerline{\sectionfont A Literate Programming System for Go}
 \vskip 18pt
-\centerline{(Version 0.11.1)}
+\centerline{(Version 0.11.2)}
 \vskip 24pt
 \centerline{\authorfont modeled on Knuth and Levy's {\ttitlefont CWEB}}
 \vfill
@@ -421,7 +421,8 @@ gtangle [-o dir] file[.gw] [change[.ch]]
 gweave  [-o dir] [-gotypes] file[.gw] [change[.ch]]
 |endcode
 The \cw{.gw} extension---and a change file's \cw{.ch}---may be omitted; a bare
-name falls back to an old-style \cw{.w} web when there is no \cw{.gw} one.
+name always means the \cw{.gw} web, and a name given with its extension is read as
+given.
 \cw{-o} chooses the output directory. \cw{-version} prints the version and exits.
 As each tool runs it prints a one-line banner and then a \cw{*}{\it n\/} progress
 marker for every starred section, as \.{CWEB}'s tools do.

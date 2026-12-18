@@ -56,7 +56,7 @@
 \def\endcode{\endgroup\medskip\noindent}
 
 %---running heads, in the manner of cwebman ---
-\def\runninghead{{\ninett GWEB} 사용자 설명서 (버전 0.11.1)}
+\def\runninghead{{\ninett GWEB} 사용자 설명서 (버전 0.11.2)}
 \def\lheader{\mainfont\folio\hfil{\eightrm\eightgt\runninghead}\hfil}
 \def\rheader{\hfil{\eightrm\eightgt\runninghead}\hfil\mainfont\folio}
 
@@ -68,7 +68,7 @@
 \vskip 6pt
 \centerline{\chapterfont Go를 위한 문학적 프로그래밍 시스템}
 \vskip 18pt
-\centerline{(버전 0.11.1)}
+\centerline{(버전 0.11.2)}
 \vskip 24pt
 \centerline{\authorfont 커누스와 레비의 {\ttitlefont CWEB}을 본떠 만들다}
 \vfill
@@ -417,8 +417,8 @@ Noto Serif/Sans CJK\thinspace KR 글꼴을 불러들이고, \cw{gweave}의 문�
 gtangle [-o dir] file[.gw] [change[.ch]]
 gweave  [-o dir] [-gotypes] file[.gw] [change[.ch]]
 |endcode
-확장자 \cw{.gw}는, 그리고 변경 파일의 \cw{.ch}도 빼도 된다. 이름만 주었는데
-\cw{.gw} 웹이 없으면 예전 꼴의 \cw{.w} 웹을 읽는다. 옵션
+확장자 \cw{.gw}는, 그리고 변경 파일의 \cw{.ch}도 빼도 된다. 이름만 주면
+언제나 \cw{.gw} 웹을 읽고, 확장자까지 적은 이름은 적은 그대로 읽는다. 옵션
 \cw{-o}는 출력 디렉터리를 고르고, \cw{-version}은 버전을 찍고 끝낸다. 각
 도구는 실행하면서 한 줄짜리 머리말을 찍고, 이어서 별표 절마다
 \cw{*}{\it n\/} 진행 표시를 찍는다. \.{CWEB}의 도구와 같다.
