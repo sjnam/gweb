@@ -434,7 +434,8 @@ gweave  [-o dir] [-gotypes=false] file[.gw] [change[.ch]]
 \cw{http.StatusOK} 같은 한정된 이름은 타자체로 찍고, 패키지가 선언한 상수도
 이름에 상관없이 모두 타자체로 찍는다. 다만 패키지가 같은 이름을 변수나 필드,
 함수, 자료형에도 쓰면 그 상수는 앞에서 말한 규칙을 그대로 따른다. 명령
-\cw{gweave}는 이름이 나오는 곳마다 똑같이 찍기 때문이다. 그래서 \cw{@s foo.Bar int}나 \cw{@d foo.Baz}를 손으로
+\cw{gweave}는 이름이 나오는 곳마다 똑같이 찍기 때문이다. 선언 \cw{import . "net/http"} 뒤에
+한정자 없이 쓰는 자료형과 상수는 패키지가 선언한 것처럼 다룬다. 그래서 \cw{@s foo.Bar int}나 \cw{@d foo.Baz}를 손으로
 적을 일이 없다. 직접 적은 \cw{@f}, \cw{@s}, \cw{@d}는 여전히 검사기를 이긴다. 검사기는
 \cw{.go}를 읽으므로 먼저 tangle해야 한다. 읽을 \cw{.go}가 없으면 \cw{gweave}는
 검사기 없이 조판하고, \GO/에 오류가 있으면 첫 오류를 경고로 알리고 계속한다. 파일 \cw{foo\_linux.go}처럼 다른

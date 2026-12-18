@@ -440,7 +440,9 @@ qualified name such as \cw{http.StatusOK} that names an imported constant, and
 every constant the package declares, whatever its name---unless the package
 also gives that name to a variable, a field, a function, or a type, since
 \cw{gweave} formats a name wherever it appears; such a constant keeps the rule
-of {\it Types and constants are classified automatically\/}. So no \cw{@s foo.Bar int} or
+of {\it Types and constants are classified automatically\/}. A type or a constant
+used without a qualifier, after \cw{import . "net/http"}, is treated like one
+that the package declares. So no \cw{@s foo.Bar int} or
 \cw{@d foo.Baz} need be written by hand; an explicit \cw{@f}, \cw{@s}, or \cw{@d}
 still overrules the checker. Tangle
 first, since the checker reads the \cw{.go}; if there is none, \cw{gweave} does

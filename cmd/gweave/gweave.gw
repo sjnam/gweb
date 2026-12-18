@@ -155,6 +155,8 @@ there is no need for a naming convention, since it knows which names are
 constants: a qualified name |foo.Bar| that resolves to an imported constant is set
 in typewriter, like the predeclared |true| and |nil|, and so is every constant
 the package declares, at the package level or in a function, whatever its name.
+A type or a constant that comes from an \.{import . "net/http"}, and so is used
+without a qualifier, is treated like one that the package declares.
 
 There is one catch. \.{gweave} formats a name, not a place: a |const n = 3| in
 one function would set in typewriter every |n| of the web, the loop counters
@@ -384,8 +386,9 @@ if pkg == "main" && mains > 1 {
 still good.
 @<Type-check the files of |pkg|, noting the names in |seen|@>=
 info := &types.Info{
-	Defs: map[*ast.Ident]types.Object{},
-	Uses: map[*ast.Ident]types.Object{},
+	Defs:   map[*ast.Ident]types.Object{},
+	Uses:   map[*ast.Ident]types.Object{},
+	Scopes: map[ast.Node]*types.Scope{},
 }
 conf := types.Config{
 	Importer:    imp,
@@ -395,6 +398,7 @@ conf := types.Config{
 p, _ := conf.Check(pkg, fset, pkgs[pkg], info)
 @<Note each type declared at the package level of |p|@>
 @<Sort each name that |info| defines into |consts| or |others|@>
+@<Do the same for each name that a file uses from a dot import@>
 @<Note each qualified name |foo.Bar| that |info| resolves to an imported type or constant@>
 
 @ A package is returned even when it has errors.
@@ -416,6 +420,36 @@ for id, obj := range info.Defs {
 	} else {
 		others[id.Name] = true
 	}
+}
+
+@ A dot import declares the exported names of a package in the scope of the file,
+where otherwise only the names of the imported packages are. So a name that
+resolves to an object of that scope, and is not a package, came from a dot import.
+Only the names in use matter: \.{net/http} alone has hundreds more, which this web
+may give to something of its own.
+@<Do the same for each name that a file uses from a dot import@>=
+for _, f := range pkgs[pkg] {
+	ast.Inspect(f, func(n ast.Node) bool {
+		id, ok := n.(*ast.Ident)
+		if !ok {
+			return true
+		}
+		obj := info.Uses[id]
+		if obj == nil || info.Scopes[f].Lookup(id.Name) != obj {
+			return true
+		}
+		switch obj.(type) {
+		case *types.PkgName:
+		case *types.Const:
+			consts[id.Name] = true
+		case *types.TypeName:
+			seen[id.Name] = tkBuiltin
+			others[id.Name] = true
+		default:
+			others[id.Name] = true
+		}
+		return true
+	})
 }
 
 @ The constants are decided only when every pass is done, since another system,
@@ -5393,6 +5427,57 @@ func TestGoCheckedNamesApart(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]tokKind{"pt": tkBuiltin, "ptTest": tkBuiltin}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("goCheckedNames = %v, want %v", got, want)
+	}
+}
+
+@ The names that come from a dot import are found when they are used: the type
+|Box| and the constant |Max|, but not |Spare|, which nothing uses. The constant |Low|
+shares its name with a parameter, and the constant |Do| of |f| with a function from the
+dot import, so neither counts.
+@(gweave_test.go@>=
+func TestGoCheckedNamesDotImport(t *testing.T) {
+	root := t.TempDir()
+	for name, text := range map[string]string{
+		"go.mod": "module example.com/m\n\ngo 1.22\n",
+		"a/a.go": `package a
+
+type Box struct{}
+
+const Max, Low, Spare = 3, 2, 1
+
+func Do() {}
+`,
+		"m/m.go": `package m
+
+import . "example.com/m/a"
+
+var b Box
+
+var n = Max + Low
+
+func f(Low int) int {
+	const Do = 1
+	return Do + Low
+}
+
+func g() { Do() }
+`,
+	} {
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := goCheckedNames([]string{filepath.Join(root, "m")}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]tokKind{"Box": tkBuiltin, "Max": tkMacro}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("goCheckedNames = %v, want %v", got, want)
 	}
