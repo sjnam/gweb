@@ -953,32 +953,25 @@ func ScanCode(code string) []Atom {
 			flush()
 			atoms = append(atoms, Atom{Kind: ARef, Text: canonName(code[i+2 : end])})
 			i = end + 2
-		case '=':
+		case '=', 't', '^', '.', ':':
 			end := indexFrom(code, "@>", i+2)
 			if end < 0 {
 				i = n
 				continue
 			}
 			flush()
-			atoms = append(atoms, Atom{Kind: AVerbatim, Text: code[i+2 : end]})
-			i = end + 2
-		case 't':
-			end := indexFrom(code, "@>", i+2)
-			if end < 0 {
-				i = n
-				continue
+
+//line common/common.gw:1242
+			switch arg := code[i+2 : end]; d {
+			case '=':
+				atoms = append(atoms, Atom{Kind: AVerbatim, Text: strings.ReplaceAll(arg, "@@", "@")})
+			case 't':
+				atoms = append(atoms, Atom{Kind: ATeX, Text: strings.ReplaceAll(arg, "@@", "@")})
+			default:
+				atoms = append(atoms, Atom{Kind: AIndex, Text: arg, Index: d})
 			}
-			flush()
-			atoms = append(atoms, Atom{Kind: ATeX, Text: code[i+2 : end]})
-			i = end + 2
-		case '^', '.', ':':
-			end := indexFrom(code, "@>", i+2)
-			if end < 0 {
-				i = n
-				continue
-			}
-			flush()
-			atoms = append(atoms, Atom{Kind: AIndex, Text: code[i+2 : end], Index: d})
+
+//line common/common.gw:1228
 			i = end + 2
 		case 'q':
 			end := indexFrom(code, "@>", i+2)
@@ -988,7 +981,7 @@ func ScanCode(code string) []Atom {
 			}
 			i = end + 2 // ignored material
 
-//line common/common.gw:1266
+//line common/common.gw:1262
 		case '%':
 			j := i + 2
 			for j < n && code[j] != '\n' {
@@ -1019,7 +1012,7 @@ func ScanCode(code string) []Atom {
 	return atoms
 }
 
-//line common/common.gw:1323
+//line common/common.gw:1319
 type change struct {
 	match    []string // lines to find in the master source
 	repl     []string // lines to substitute for them
@@ -1040,7 +1033,7 @@ func (l srcLoc) String() string {
 	return fmt.Sprintf("%s:%d", l.file, l.line)
 }
 
-//line common/common.gw:1346
+//line common/common.gw:1342
 func isChangeCtrl(line string, c byte) bool {
 	return len(line) >= 2 && line[0] == '@' && line[1] == c
 }
@@ -1053,7 +1046,7 @@ func sameLine(a, b string) bool {
 	return strings.TrimRight(a, " \t") == strings.TrimRight(b, " \t")
 }
 
-//line common/common.gw:1361
+//line common/common.gw:1357
 func parseChangeFile(src string) ([]change, error) {
 	lines := splitLines(src)
 	var changes []change
@@ -1066,7 +1059,7 @@ func parseChangeFile(src string) ([]change, error) {
 		c := change{line: i + 1}
 		i++
 
-//line common/common.gw:1386
+//line common/common.gw:1382
 		for i < n && !isChangeCtrl(lines[i], 'y') {
 			if isChangeCtrl(lines[i], 'x') || isChangeCtrl(lines[i], 'z') {
 				return nil, fmt.Errorf("change file line %d: expected @y to close the @x match part", c.line)
@@ -1080,9 +1073,9 @@ func parseChangeFile(src string) ([]change, error) {
 		i++ // skip \.{@y}
 		c.replLine = i + 1
 
-//line common/common.gw:1373
+//line common/common.gw:1369
 
-//line common/common.gw:1402
+//line common/common.gw:1398
 		for i < n && !isChangeCtrl(lines[i], 'z') {
 			if isChangeCtrl(lines[i], 'x') || isChangeCtrl(lines[i], 'y') {
 				return nil, fmt.Errorf("change file line %d: expected @z to close the change", c.line)
@@ -1095,7 +1088,7 @@ func parseChangeFile(src string) ([]change, error) {
 		}
 		i++ // skip \.{@z}
 
-//line common/common.gw:1374
+//line common/common.gw:1370
 		if len(c.match) == 0 {
 			return nil, fmt.Errorf("change file line %d: the @x match part is empty", c.line)
 		}
@@ -1104,7 +1097,7 @@ func parseChangeFile(src string) ([]change, error) {
 	return changes, nil
 }
 
-//line common/common.gw:1416
+//line common/common.gw:1412
 func applyChanges(src string, changes []change, chFile string) (string, error) {
 	out, _, err := applyChangesMapped(splitLines(src), nil, changes, chFile)
 	if err != nil {
@@ -1113,7 +1106,7 @@ func applyChanges(src string, changes []change, chFile string) (string, error) {
 	return strings.Join(out, "\n"), nil
 }
 
-//line common/common.gw:1429
+//line common/common.gw:1425
 func applyChangesMapped(master []string, locs []srcLoc, changes []change, chFile string) (
 	[]string, []srcLoc, error,
 ) {
@@ -1151,7 +1144,7 @@ func applyChangesMapped(master []string, locs []srcLoc, changes []change, chFile
 	return out, outLocs, nil
 }
 
-//line common/common.gw:1469
+//line common/common.gw:1465
 func blockMatches(master []string, at int, match []string) bool {
 	if at+len(match) > len(master) {
 		return false

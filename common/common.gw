@@ -1217,32 +1217,14 @@ case '<':
 	flush()
 	atoms = append(atoms, Atom{Kind: ARef, Text: canonName(code[i+2 : end])})
 	i = end + 2
-case '=':
+case '=', 't', '^', '.', ':':
 	end := indexFrom(code, "@@>", i+2)
 	if end < 0 {
 		i = n
 		continue
 	}
 	flush()
-	atoms = append(atoms, Atom{Kind: AVerbatim, Text: code[i+2 : end]})
-	i = end + 2
-case 't':
-	end := indexFrom(code, "@@>", i+2)
-	if end < 0 {
-		i = n
-		continue
-	}
-	flush()
-	atoms = append(atoms, Atom{Kind: ATeX, Text: code[i+2 : end]})
-	i = end + 2
-case '^', '.', ':':
-	end := indexFrom(code, "@@>", i+2)
-	if end < 0 {
-		i = n
-		continue
-	}
-	flush()
-	atoms = append(atoms, Atom{Kind: AIndex, Text: code[i+2 : end], Index: d})
+	@<Append the atom whose argument ends at |end|@>
 	i = end + 2
 case 'q':
 	end := indexFrom(code, "@@>", i+2)
@@ -1251,6 +1233,20 @@ case 'q':
 		continue
 	}
 	i = end + 2 // ignored material
+
+@ What goes out as it stands, the verbatim and the \TEX/ text, has its every
+\.{@@@@} made one \.{@@} here, as \.{ctangle} and \.{cweave} do. A name is left
+doubled, since it must match the same name elsewhere in the web, and so is an index
+entry; \.{gweave} takes care of those when it prints them.
+@<Append the atom whose argument ends at |end|@>=
+switch arg := code[i+2 : end]; d {
+case '=':
+	atoms = append(atoms, Atom{Kind: AVerbatim, Text: strings.ReplaceAll(arg, "@@@@", "@@")})
+case 't':
+	atoms = append(atoms, Atom{Kind: ATeX, Text: strings.ReplaceAll(arg, "@@@@", "@@")})
+default:
+	atoms = append(atoms, Atom{Kind: AIndex, Text: arg, Index: d})
+}
 
 @ The layout hints \.{@@,} \.{@@/} \.{@@\|} \.{@@\#} (a thin space, a line break, an
 optional line break, and a break preceded by a blank line) become |ALayout|
@@ -1818,6 +1814,22 @@ func TestDiagnostics(t *testing.T) {
 				t.Errorf("want a warning containing %q, got %v", c.want, w.Warnings)
 			}
 		})
+	}
+}
+
+@ A doubled \.{@@@@} stands for one in verbatim and \TEX/ text, which go out as they
+are. The name of a section stays as it was written.
+@(common_test.go@>=
+func TestScanCodeDoubledAtsign(t *testing.T) {
+	want := []Atom{
+		{Kind: AVerbatim, Text: "/* v@@w */"},
+		{Kind: ATeX, Text: `\.{@@d}`},
+		{Kind: ARef, Text: "a@@@@b"},
+		{Kind: AText, Text: "@@"},
+	}
+	got := ScanCode(`@@=/* v@@@@w */@@>@@t\.{@@@@d}@@>@@<a@@@@b@@>@@@@`)
+	if !slices.Equal(got, want) {
+		t.Errorf("atoms = %+v, want %+v", got, want)
 	}
 }
 
