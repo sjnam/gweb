@@ -1140,6 +1140,33 @@ func TestTangleIgnoresLayoutCodes(t *testing.T) {
 	}
 }
 
+@ A paste \.{@@\&} takes away the blanks and newlines on either side of it, so that
+two halves of a name become one. A section next to it is a different matter: its
+text comes between two inline \.{/*line*/} marks, which keep it apart from a name it
+touches, as the comments of \.{ctangle} do. But a newline before it must go there
+too, or \GO/ would end the statement at the newline. (It is \.{gofmt} that puts the
+dot of the last case before the mark.)
+@(gtangle_test.go@>=
+func TestTanglePaste(t *testing.T) {
+	cases := []struct{ src, want string }{
+		{"var foo@@&bar = 1", "var foobar = 1"},
+		{"var foo \t@@&  bar = 1", "var foobar = 1"},
+		{"var foo\n@@&\n\tbar = 1", "var foobar = 1"},
+		{"var a@@&b@@&c = 1", "var abc = 1"},
+		{"var _ = x\n@@& @@<a selector@@>", "var _ = x. /*line"},
+	}
+	for _, c := range cases {
+		src := "@@ x\n@@c\npackage main\n\n" + c.src + "\n@@ y\n@@<a selector@@>=\n.f\n"
+		outs, err := New(common.ParseString(src)).Tangle("p.go")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := string(outs[0].Content); !strings.Contains(got, c.want) {
+			t.Errorf("%q should tangle to %q, got:\n%s", c.src, c.want, got)
+		}
+	}
+}
+
 @ An unknown \.{@@x} must drop exactly its two characters, not corrupt the rest---%
 a guard against a former double-skip bug.
 @(gtangle_test.go@>=

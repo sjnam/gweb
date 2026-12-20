@@ -4994,6 +4994,42 @@ func f(ch chan int) {
 	}
 }
 
+@ The base of a number shows in its setting. An octal number may be written in the
+old way, with nothing but a |0| in front, and then every digit must be octal: |08| is
+no number in \GO/, but it must not pass for octal here. A |0| alone is decimal.
+@(gweave_test.go@>=
+func TestWeaveNumberBases(t *testing.T) {
+	cases := map[string]string{
+		"017": `\oct{17}`, "0o17": `\oct{17}`, "0O1_7": `\oct{1\,7}`, "01_7": `\oct{1\,7}`,
+		"08": `\NU{08}`, "0": `\NU{0}`, "0.5": `\NU{0.5}`, "42": `\NU{42}`,
+		"0x1F": `\hex{1F}`, "0Xff": `\hex{ff}`, "0b101": `\bin{101}`, "0B1_0": `\bin{1\,0}`,
+	}
+	for num, want := range cases {
+		out := weaveString(t, "@@ x\n@@c\nvar n = "+num+"\n")
+		if !strings.Contains(out, "$"+want+"$") {
+			t.Errorf("%s should be set as %s in:\n%s", num, want, out)
+		}
+	}
+}
+
+@ An assignment with an operation is the sign of the operation and an equals sign,
+set tight, with the wide space of a relation on both sides. The sign is the one
+that the operation has by itself, a circled plus for \.{\^} and so on.
+@(gweave_test.go@>=
+func TestWeaveCompoundAssignment(t *testing.T) {
+	cases := map[string]string{
+		"+=": "+", "-=": "-", "*=": "*", "/=": "/", "%=": `\%`, "&=": `\&`,
+		"|=": `\mid`, "^=": `\oplus`, "<<=": `\ll`, ">>=": `\gg`, "&^=": `\AN`,
+	}
+	for op, sign := range cases {
+		out := weaveString(t, "@@ x\n@@c\nfunc f() { a "+op+" b }\n")
+		want := `$\ID{a}$\rel $\mathord{` + sign + `}\mathord{=}$\rel $\ID{b}$`
+		if !strings.Contains(out, want) {
+			t.Errorf("%s: want %s in:\n%s", op, want, out)
+		}
+	}
+}
+
 @ A name declared with |type| is a user type and renders bold (\.{\\KW})
 everywhere, like a predeclared type---as \.{cweave} does.
 @(gweave_test.go@>=
