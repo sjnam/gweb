@@ -24,6 +24,7 @@ package common
 
 import (
 	"fmt"
+	"go/token"
 	"os"
 	"path/filepath"
 	"slices"
@@ -289,31 +290,42 @@ hoistedLocs = append(hoistedLocs, hLocs...)
 lines = append(lines, rest...)
 locs = append(locs, restLocs...)
 
-@ The run is the leading directive lines, blank lines between them allowed; it
-ends at the first line that is neither. Anything else at the top of the file---a
-\TeX\ comment, a section break---stops the scan, so only a genuine limbo run is
-lifted.
+@ The run is the leading directive lines, blank lines between them allowed, and
+the lines of names that a \.{@@d} goes on to, like the second of
+$$\vbox{\halign{#\hfil\cr
+\.{@@d Push Pop}\cr
+\.{\ \ \ Peek @@f Meter int}\cr}}$$
+|taking| tells whether the last directive seen is a \.{@@d}, which may go on in
+this way. The run ends at the first line that is none of these. Anything else at
+the top of the file---a \TeX\ comment, a section break---stops the scan, so only a
+genuine limbo run is lifted. I once forgot the lines of names. They stayed behind,
+and \.{Peek} turned up in the \GO/ program.
 @<Expand include files@>=
 func hoistLimboDirectives(lines []string, locs []srcLoc) (h, rest []string, hLocs, restLocs []srcLoc) {
-	end := 0
+	end, taking := 0, false
 	for i, line := range lines {
 		t := strings.TrimSpace(line)
 		if t == "" {
 			continue // a blank line inside the run
 		}
-		if !isLimboDirective(t) {
+		names, _, more := strings.Cut(t, "@@")
+		if names != "" && !(taking && allNames(names)) {
 			break
+		}
+		if more {
+			if !isLimboDirective(t[len(names):]) {
+				break
+			}
+			taking = strings.HasPrefix(t[strings.LastIndexByte(t, '@@'):], "@@d")
 		}
 		end = i + 1
 	}
 	return lines[:end], lines[end:], locs[:end], locs[end:]
 }
 
-@ A line begins with a directive if the first thing on it, the blanks before it
-being gone from |t| already, is one of the three codes with a blank or nothing at
-all behind it. A \.{@@d} with nothing behind it counts too, since its words may
-stand on the lines that follow; but the run ends at such a line of words, so only
-the part of the directive up to there is lifted.
+@ The text |t| begins with a directive if the first thing in it is one of the three
+codes with a blank or nothing at all behind it. A \.{@@d} with nothing behind it
+counts too, since its names may stand on the lines that follow.
 @<Expand include files@>=
 func isLimboDirective(t string) bool {
 	if len(t) < 2 || t[0] != '@@' {
@@ -324,6 +336,20 @@ func isLimboDirective(t string) bool {
 		return len(t) == 2 || t[2] == ' ' || t[2] == '\t'
 	}
 	return false
+}
+
+@ |allNames| tells whether there is nothing in |s| but names that a \.{@@d} may
+list, |Push| or |http.Get|. A blank line passes, as it holds nothing else.
+@<Expand include files@>=
+func allNames(s string) bool {
+	for _, word := range strings.Fields(s) {
+		for _, part := range strings.Split(word, ".") {
+			if !token.IsIdentifier(part) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 @ |includeDirective| takes the file name out of an \.{@@i} line, and the quotation
@@ -941,7 +967,7 @@ func parseFormat(seg string) (Format, bool) {
 @ |parseMacro| parses the body of an \.{@@d} directive. Where \.{CWEB}'s \.{@@d}
 names one macro and gives its replacement text, \GO/ has no preprocessor, so
 \.{GWEB} borrows the code for a lighter purpose: every whitespace-separated word
-of the body---the body runs to the next \.{@@}, so it may span several lines---%
+of the body---which may span several lines---%
 is an identifier to set in typewriter, like a \.{CWEB} macro. A qualified name
 keeps its final component, so `\.{@@d http.StatusOK}' registers \.{StatusOK}, and
 `\.{@@d Push Pop Peek}' sets all three at once.
@@ -1009,18 +1035,15 @@ func (w *Web) extractLimboFormats(src string) (string, []Format) {
 several may share a line---as \.{cweave}'s own manual does with \.{@@f x1 TeX
 @@f x2 TeX}. We therefore scan just those two words and let the loop pick up any
 directive that follows, rather than swallowing the rest of the line. A \.{@@d}
-lists identifiers to set in typewriter, so it runs to the next \.{@@} (it may span
-several lines) and each word becomes a format. Either way, once the directive is
+lists identifiers to set in typewriter, and each word becomes a format; where the
+list ends is settled in the next section. Either way, once the directive is
 parsed, a newline with nothing but blanks before it is dropped, so a line given
 over to directives leaves no blank line in the copied \TEX/.
 @<Extract one limbo directive@>=
 var fs []Format
 var j int
 if c == 'd' {
-	j = i + 2
-	for j < n && src[j] != '@@' {
-		j++ // the body runs to the next control code
-	}
+	@<Move |j| past the names in the list@>
 	fs = parseMacro(src[i+2 : j])
 } else {
 	j = endOfFormatArgs(src, i+2, n)
@@ -1035,6 +1058,33 @@ if k := skipBlanks(src, j, n); k < n && src[k] == '\n' {
 	j = k + 1 // the directive ended its line; drop the blanks and the newline
 }
 i = j
+
+@ In a section, what follows a \.{@@d} is another directive or the code. In limbo it
+may be \TEX/, and nothing marks the place where the names leave off. At first I let
+the list run to the next \.{@@}, wherever that was, and it ate every \.{\\def} on the
+way. The very document of \.{GWEB} lost its title like that, and the \.{@@d} of an
+included web, lifted to the front, ate the limbo of its host; not a word was said
+about either.
+
+So the list now has the rest of its own line, and after that each line that holds
+nothing but names, up to an \.{@@} if one comes first. This is also how
+|hoistLimboDirectives| sees it. At the end |j| is at the newline that closes the
+last line of names, or at the \.{@@}.
+@<Move |j| past the names in the list@>=
+j = i + 2
+for j < n && src[j] != '\n' && src[j] != '@@' {
+	j++
+}
+for j < n && src[j] == '\n' {
+	k := j + 1
+	for k < n && src[k] != '\n' && src[k] != '@@' {
+		k++
+	}
+	if !allNames(src[j+1 : k]) {
+		break
+	}
+	j = k
+}
 
 @ |endOfFormatArgs| returns the index just past the second whitespace-delimited
 word starting at |p|---the |l| and |r| of an \.{@@f}/\.{@@s} directive. |skipBlanks|
@@ -1648,8 +1698,61 @@ func TestQComment(t *testing.T) {
 	}
 }
 
-@ A \.{@@d} names several identifiers at once---its body runs to the next
-\.{@@} and may span lines---and each word becomes its own typewriter |Format|.
+@ A \.{@@d} in limbo takes the names on its own line and on the lines after it, and
+leaves the \TEX/ that follows alone, whether the web stands by itself or is
+included. In the second case the names must not stay behind in the code of the host,
+nor may the host's own limbo be lost.
+@(common_test.go@>=
+func TestLimboMacroSpansLines(t *testing.T) {
+	const part = `@@d Push Pop
+  Peek http.Get
+
+  Last @@f Meter int
+\def\part{x}
+@@* Part.
+@@c
+func f() {}
+`
+	dir := t.TempDir()
+	host := filepath.Join(dir, "host.gw")
+	for name, text := range map[string]string{
+		"host.gw": "\\def\\title{host}\n@@* Host.\n@@c\npackage main\n@@i part.gw\n",
+		"part.gw": part,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	included, err := Parse(host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !contains(included.Limbo, "\\def\\title{host}") {
+		t.Errorf("the host lost its limbo: %q", included.Limbo)
+	}
+	if code := included.Sections[0].Code; contains(code, "Peek") || contains(code, "Last") {
+		t.Errorf("names left behind in the code: %q", code)
+	}
+	alone := ParseString(part)
+	if !contains(alone.Limbo, "\\def\\part{x}") {
+		t.Errorf("the web alone lost its limbo: %q", alone.Limbo)
+	}
+	for _, w := range []*Web{included, alone} {
+		var got []string
+		for _, f := range w.Formats {
+			got = append(got, f.Original)
+		}
+		if want := []string{"Push", "Pop", "Peek", "Get", "Last", "Meter"}; !slices.Equal(got, want) {
+			t.Errorf("formats = %v, want %v", got, want)
+		}
+		if len(w.Warnings) > 0 {
+			t.Errorf("unexpected warnings: %v", w.Warnings)
+		}
+	}
+}
+
+@ A \.{@@d} names several identifiers at once---its body in a section runs to the
+next \.{@@} and may span lines---and each word becomes its own typewriter |Format|.
 A qualified name keeps its final component.
 @(common_test.go@>=
 func TestMacroMultipleNames(t *testing.T) {

@@ -145,8 +145,9 @@ extension is read as it is. Change files keep \cw{.ch}.
 (use \GO/ \cw{const} and \cw{func} for real definitions). It is not useless,
 though---\cw{gweave} reads \cw{@d} as a list of identifiers to set in
 typewriter, like \.{CWEB} macros (see below). Unlike \.{CWEB}'s single-macro
-\cw{@d}, it takes as many names as you like: the body runs to the next \cw{@} and
-may span several lines, so \cw{@d Push Pop Peek} sets all three at once. The
+\cw{@d}, it takes as many names as you like, so \cw{@d Push Pop Peek} sets all
+three at once. They may go on over several lines, as long as each further line
+holds nothing but names; in limbo, the \TeX\ after them is left alone. The
 formatting directives \cw{@f} and \cw{@s} also remain---for example
 \cw{@f Stack int} sets the user type \cw{Stack} in bold, the way predeclared
 types are set.
