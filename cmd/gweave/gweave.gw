@@ -73,7 +73,8 @@ func main() {
 	}
 }
 
-@ Usage.
+@ This is what you see when the arguments make no sense. The exit status is then 2,
+the same that the package |flag| gives after an option it does not know.
 @<Print a usage message@>=
 func usage() {
 	fmt.Fprintln(os.Stderr, "usage: gweave [-o dir] [-gotypes=false] file[.gw] [change[.ch]]")
@@ -624,7 +625,11 @@ func complemented(t token, cat spaceCat, prevText string, toks []token, k int) t
 	return t
 }
 
-@ @<The effective token class@>=
+@ |lookupFormat| tries the two keys that |effKind| speaks of. When neither has a
+format it says so, rather than answer with a class of its own choosing, and the
+token keeps the class the lexer gave it. The index asks here too, and that is why a
+name looks there as it does in the code.
+@<The effective token class@>=
 func (wv *Weaver) lookupFormat(name, qual string) (tokKind, bool) {
 	if qual != "" {
 		if k, ok := wv.format[qual+"."+name]; ok {
@@ -2577,7 +2582,11 @@ func listNames(toks []token, open int, add func(int)) int {
 	return close
 }
 
-@ @<Track the nesting at |t|, closing an entry at a top-level comma@>=
+@ Only a comma at depth zero ends an entry. In |(f func(int, int) int, x T)| the
+first comma is two brackets deep, counting the one that opens the list, and belongs
+to the type of |f|. The comma that does end an entry goes into neither of its
+neighbours, so we go straight on to the next token.
+@<Track the nesting at |t|, closing an entry at a top-level comma@>=
 if t.kind == tkOp {
 	switch t.text {
 	case "(", "[", "{":
@@ -2669,6 +2678,24 @@ of a |func| whose signature wrapped across lines still lines up under the |func|
 not under the wrapped parameters. A |switch| or |select| body is the exception
 \.{gofmt} makes: its |case|/|default| labels sit at |openerIndent|, not one deeper,
 and only the statements beneath a label indent a further level.
+
+Follow the stack through a small function. On the left of each line is the level it
+is set at, and on the right the stack at its end, each bracket with its
+|openerIndent|:
+$$\vbox{\halign{\hfil#\quad&#\hfil\hskip3em&#\hfil\cr
+0&\.{func f(s []int) \{}&\.\{$_0$\cr
+1&\quad\.{switch \{}&\.\{$_0$ \.\{$_1$\cr
+1&\quad\.{case len(s) > 0:}&\.\{$_0$ \.\{$_1$\cr
+2&\qquad\.{g(s, func() \{}&\.\{$_0$ \.\{$_1$ \.($_2$ \.\{$_2$\cr
+3&\qquad\quad\.{h(s[0] +}&\.\{$_0$ \.\{$_1$ \.($_2$ \.\{$_2$ \.($_3$\cr
+4&\qquad\qquad\.{1)}&\.\{$_0$ \.\{$_1$ \.($_2$ \.\{$_2$\cr
+2&\qquad\.{\})}&\.\{$_0$ \.\{$_1$\cr
+1&\quad\.{\}}&\.\{$_0$\cr
+0&\.{\}}\cr}}$$
+The |case| is level with its |switch|, at the 1 of the frame on top, and the line
+after it one further in. The parenthesis of |g| and the brace of its argument are
+both opened on a line at level 2, so the body between them goes in by one step and
+not by two, and \.{\})} comes back to 2 in one.
 @<Track structural indentation@>=
 type indentFrame struct {
 	openerIndent int  // the indentation this bracket's content is measured from
@@ -3017,7 +3044,12 @@ references.
 @<Scan a quoted literal@>
 @<Number characters and search helpers@>
 
-@ @<Token kinds@>=
+@ The lexer by itself gives out the kinds as far down as |tkNewline|, and |tkMacro|
+for the predeclared constants. The other three are handed out later, by those who
+see more than one word: |tkTeXCS| comes from a format directive, as |tkMacro| and
+|tkBuiltin| may too, and |tkStructTag| and |tkComplement| come from |structTagged|
+and |complemented|, which look at what stands before the token.
+@<Token kinds@>=
 type tokKind int
 
 const (
@@ -3029,7 +3061,7 @@ const (
 	tkComment                // \.{//} or \.{/* */} text (no trailing newline)
 	tkOp                     // operator or punctuation run
 	tkSpace                  // a run of spaces/tabs
-	tkNewline                // a single '\.{\\.\{\\\\n\}}'
+	tkNewline                // a single '\.{\\n}'
 	tkMacro                  // typewriter: an \.{@@d} name or a predeclared constant
 	tkTeXCS                  // \.{@@f name TeX}: set as a custom control sequence
 	tkStructTag              // a field's \.{`...`} tag, backquotes kept but set roman
@@ -3351,7 +3383,8 @@ comments (math- or text-mode-safe sequences).
 @<Escape roman prose@>
 @<Escape a comment, passing math through@>
 
-@ |escIdent| escapes an identifier or keyword for text mode.
+@ |escIdent| escapes an identifier or keyword for text mode. An underscore is the
+only character that \GO/ allows in a name and \TEX/ does not take as it stands.
 @<Escape an identifier@>=
 func escIdent(s string) string {
 	return strings.ReplaceAll(s, "_", "\\_")
@@ -3621,7 +3654,11 @@ consulted during the real pass and when emitting the back matter.
 @<The ``used in'' note@>
 @<The cross-reference notes@>
 
-@ The tables themselves and a manual index entry.
+@ Each of the first two tables, and of the two for sections, leads from a name to the
+set of the sections where it is used or defined. It is a set because the index
+lists a section once, however often the name occurs there. The manual entries need
+no such care yet, and are simply kept in the order they come; |writeIndex| will
+merge those that are alike.
 @<The cross-reference tables@>=
 type xref struct {
 	identUse    map[string]map[int]bool
@@ -3638,7 +3675,9 @@ type manualEntry struct {
 	sec  int
 }
 
-@ The constructor and the small accumulator helpers.
+@ The tables start out empty, and these little methods fill them. They only ever
+add, and adding the same thing to a set twice does no harm, so the second pass over
+the web may call them all over again.
 @<Build and fill the tables@>=
 func newXref() *xref {
 	return &xref{
@@ -4296,7 +4335,11 @@ for _, w := range strings.FieldsFunc(words, func(r rune) bool {
 	}
 }
 
-@ @<Ask the \GO/ type checker for the names of types and constants@>=
+@ This is the list as it stands in \GO/~1.27. Some of the systems are long gone, like
+\.{nacl}, but a file named for one of them is still left out of the build everywhere
+else. If \GO/ learns of a new one and this list does not, no harm is done except
+that the files written for it alone are not asked for their names.
+@<Ask the \GO/ type checker for the names of types and constants@>=
 var knownOS = map[string]bool{
 	"aix": true, "android": true, "darwin": true, "dragonfly": true,
 	"freebsd": true, "hurd": true, "illumos": true, "ios": true, "js": true,
@@ -4385,7 +4428,8 @@ p, _ := conf.Check(pkg, fset, pkgs[pkg], info)
 @<Do the same for each name that a file uses from a dot import@>
 @<Note each qualified name |foo.Bar| that |info| resolves to an imported type or constant@>
 
-@ A package is returned even when it has errors.
+@ |Check| returns a package even when it has errors, holding whatever declarations
+it could make out, so |p| is never |nil|.
 @<Note each type declared at the package level of |p|@>=
 for _, name := range p.Scope().Names() {
 	if _, ok := p.Scope().Lookup(name).(*types.TypeName); ok {

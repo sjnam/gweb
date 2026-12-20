@@ -309,7 +309,12 @@ func hoistLimboDirectives(lines []string, locs []srcLoc) (h, rest []string, hLoc
 	return lines[:end], lines[end:], locs[:end], locs[end:]
 }
 
-@ @<Expand include files@>=
+@ A line begins with a directive if the first thing on it, the blanks before it
+being gone from |t| already, is one of the three codes with a blank or nothing at
+all behind it. A \.{@@d} with nothing behind it counts too, since its words may
+stand on the lines that follow; but the run ends at such a line of words, so only
+the part of the directive up to there is lifted.
+@<Expand include files@>=
 func isLimboDirective(t string) bool {
 	if len(t) < 2 || t[0] != '@@' {
 		return false
@@ -321,7 +326,11 @@ func isLimboDirective(t string) bool {
 	return false
 }
 
-@ @<Expand include files@>=
+@ |includeDirective| takes the file name out of an \.{@@i} line, and the quotation
+marks that \.{CWEB} lets one put around the name come off. It says no to a line
+where the code has no blank after it, or no name. Such a line stays in the source
+as it is, and |scanDiagnostics| will complain of it.
+@<Expand include files@>=
 func includeDirective(line string) (name string, ok bool) {
 	t := strings.TrimLeft(line, " \t")
 	if !strings.HasPrefix(t, "@@i") {
@@ -414,7 +423,12 @@ func (w *Web) checkNames() []string {
 	return warns
 }
 
-@ @<Scan raw string@>=
+@ The same scan serves the code and the commentary, so a section that is only
+mentioned in prose counts as used. An abbreviation that |Resolve| hands back
+unchanged found either no name or several, and |prefixMatches| tells which; we
+leave it at that, since to call it undefined as well would be to report one
+mistake twice.
+@<Scan raw string@>=
 scan := func(raw string) {
 	for _, a := range ScanCode(raw) {
 		if a.Kind != ARef {
@@ -824,7 +838,9 @@ default: // |cSection| or |cEOF|: a documentation-only section
 	i = ct.pos
 }
 
-@ |findSectionHeaderEnd| locates the end of a \.{@@*} header and its depth.
+@ |findSectionHeaderEnd| locates the end of a \.{@@*} header and its depth. It
+reads the stars and digits over again, because |parse| keeps only the place |i|
+where a section begins, and not the |ctrl| that was found there.
 @<The main parse loop@>=
 func findSectionHeaderEnd(src string, i int) ctrl {
 	n := len(src)
@@ -1049,7 +1065,22 @@ turns it into a slice of |Atom|s; the kind of each atom tells \.{gtangle} and
 @<Code-part atom descriptors@>
 @<Scan a code part into atoms@>
 
-@ @<Code-part atom descriptors@>=
+@ An |Atom| is either a stretch of \GO/ text or one control code with what belongs
+to it. For example, the line
+$$\.{@@!n := @@<the offset@@>+lo@@\&op@@/@@\^sums@@>}$$
+comes apart into eight atoms:
+$$\vbox{\halign{\hfil#\quad&#\hfil\quad&#\hfil\cr
+1&|AIndexDef|&the next identifier, |n|, is a definition\cr
+2&|AText|&\.{n\ :=\ }\cr
+3&|ARef|&\.{the\ offset}\cr
+4&|AText|&\.{+lo}\cr
+5&|APaste|\cr
+6&|AText|&\.{op}\cr
+7&|ALayout|&\.{/}, a line break\cr
+8&|AIndex|&\.{sums}, with \.{\^} for a roman entry\cr}}$$
+In this list \.{gtangle} looks at 2 to 6 only, and writes |n := |, the code of the
+section, and |+loop|; \.{gweave} looks at them all.
+@<Code-part atom descriptors@>=
 type AtomKind int
 
 const (
@@ -1213,6 +1244,22 @@ are matched against the master source---after \.{@@i} includes are expanded---in
 the order they appear: \.{GWEB} scans the master line by line, and at the first
 line equal to a change's first match line it requires the whole match block
 to match, then substitutes the replacement lines.
+
+Here is a change file with one change, to a program that computes with a constant:
+$$\vbox{\halign{#\hfil\cr
+A bigger table, for the contest.\cr
+\.{@@x}\cr
+\.{const limit = 100}\cr
+\.{const step = 1}\cr
+\.{@@y}\cr
+\.{const limit = 5000}\cr
+\.{@@z}\cr}}$$
+The first line is commentary. If the master has the two lines one after the other,
+they give way to the one line between \.{@@y} and \.{@@z}. If it has the first of
+them but another line after it, the change is in error, even though the pair may
+well stand farther down: a change must begin with a line that has not occurred
+since the change before it. Blanks at the end of a line do not matter; those at
+its beginning do.
 @c
 @<Change-file records@>
 @<Recognize and compare change lines@>

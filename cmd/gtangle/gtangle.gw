@@ -63,7 +63,8 @@ func main() {
 	}
 }
 
-@ Usage.
+@ This is what you see when the arguments make no sense. The exit status is then 2,
+the same that the package |flag| gives after an option it does not know.
 @<Print a usage message@>=
 func usage() {
 	fmt.Fprintln(os.Stderr, "usage: gtangle [-o dir] file[.gw] [change[.ch]]")
@@ -316,6 +317,27 @@ restates what the count already gives is redundant. |thinLineMarks| drops exactl
 those, leaving a mark just where the origin jumps---a new section, an expanded
 refinement---which is the density \.{ctangle} writes by hand.
 
+Say that \.{p.gw} has a |main| with three statements on lines 6 to 8, of which the
+second is a reference, and that the section it refers to has its code on lines 13
+and 14. On the left is the body of |main| as it comes from the buffer and the first
+\.{gofmt}, and on the right what is left of it:
+$$\vbox{\halign{#\hfil\hskip4em&#\hfil\cr
+\.{//line p.gw:6}\cr
+\qquad\.{x := 1}&\qquad\.{x := 1}\cr
+\.{//line p.gw:7}\cr
+\noalign{\smallskip}
+\.{//line p.gw:13}&\.{//line p.gw:13}\cr
+\qquad\.{println(x)}&\qquad\.{println(x)}\cr
+\.{//line p.gw:14}\cr
+\qquad\.{println()}&\qquad\.{println()}\cr
+\noalign{\smallskip}
+\.{//line p.gw:8}&\.{//line p.gw:8}\cr
+\qquad\.{x++}&\qquad\.{x++}\cr}}$$
+The blank lines, shown here as small gaps, are where the reference stood, and the
+compiler counts them like any other. The marks for 6, 7, and 14 only say what it
+would have counted by itself; the marks for 13 and 8 are the two jumps, into the
+section and back.
+
 This runs {\it after\/} \.{gofmt}, on the text that will be written, so whatever
 \.{gofmt} did to the line structure is already accounted for; the marks that
 survive are the ones the final text really needs. Every line keeps the origin it
@@ -437,7 +459,10 @@ func parseLineMark(s string) (string, int, bool) {
 	return rest[:i], n, true
 }
 
-@ |expandPieces| expands a list of code pieces in order.
+@ |expandPieces| expands a list of code pieces in order, the order in which the web
+gives them. The names of the sections that are being expanded at the moment are on
+the |stack|, the outermost first; if |expand| meets one of them again, the web has
+a section that contains itself.
 @<Expand code pieces and references@>=
 func (t *Tangler) expandPieces(pieces []codePiece, o *buffer, stack []string) error {
 	for _, p := range pieces {
@@ -729,7 +754,11 @@ case '`':
 	o.lex = lexRaw
 }
 
-@ @<Advance the lexical state in a quoted string or rune@>=
+@ Inside the quotes a backslash shields the character after it, so that the second
+quote of \.{"\\""} does not close the string. |o.esc| carries the shield from one
+byte to the next, and is looked at first, since the character shielded may be
+another backslash.
+@<Advance the lexical state in a quoted string or rune@>=
 switch {
 case o.esc:
 	o.esc = false

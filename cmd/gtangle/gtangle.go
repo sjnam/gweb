@@ -38,13 +38,13 @@ func main() {
 	}
 }
 
-//line cmd/gtangle/gtangle.gw:68
+//line cmd/gtangle/gtangle.gw:69
 func usage() {
 	fmt.Fprintln(os.Stderr, "usage: gtangle [-o dir] file[.gw] [change[.ch]]")
 	flag.PrintDefaults()
 }
 
-//line cmd/gtangle/gtangle.gw:77
+//line cmd/gtangle/gtangle.gw:78
 func reportProgress(w *common.Web) {
 	for _, s := range w.Sections {
 		if s.Starred {
@@ -54,7 +54,7 @@ func reportProgress(w *common.Web) {
 	fmt.Fprintln(os.Stderr)
 }
 
-//line cmd/gtangle/gtangle.gw:91
+//line cmd/gtangle/gtangle.gw:92
 func run(input, changeFile, outDir string) error {
 	input = common.DefaultExt(input, ".gw")
 	changeFile = common.DefaultExt(changeFile, ".ch")
@@ -79,7 +79,7 @@ func run(input, changeFile, outDir string) error {
 		return err
 	}
 
-//line cmd/gtangle/gtangle.gw:122
+//line cmd/gtangle/gtangle.gw:123
 	for _, out := range outs {
 		path := filepath.Join(outDir, out.File)
 		if dir := filepath.Dir(path); dir != "." {
@@ -96,18 +96,18 @@ func run(input, changeFile, outDir string) error {
 		fmt.Printf("gtangle: wrote %s (%d bytes)\n", path, len(out.Content))
 	}
 
-//line cmd/gtangle/gtangle.gw:115
+//line cmd/gtangle/gtangle.gw:116
 	return nil
 }
 
-//line cmd/gtangle/gtangle.gw:157
+//line cmd/gtangle/gtangle.gw:158
 type Output struct {
 	File    string
 	Content []byte
 	Warning string
 }
 
-//line cmd/gtangle/gtangle.gw:175
+//line cmd/gtangle/gtangle.gw:176
 type Tangler struct {
 	w     *common.Web
 	defs  map[string][]codePiece // canonical named-section $\rightarrow$ code pieces
@@ -120,7 +120,7 @@ type codePiece struct {
 	line int
 }
 
-//line cmd/gtangle/gtangle.gw:191
+//line cmd/gtangle/gtangle.gw:192
 func New(w *common.Web) *Tangler {
 	t := &Tangler{
 		w:     w,
@@ -145,7 +145,7 @@ func New(w *common.Web) *Tangler {
 	return t
 }
 
-//line cmd/gtangle/gtangle.gw:220
+//line cmd/gtangle/gtangle.gw:221
 func (t *Tangler) Tangle(defaultFile string) ([]Output, error) {
 	var outs []Output
 	written := map[string]bool{} // the files that already have an output
@@ -166,7 +166,7 @@ func (t *Tangler) Tangle(defaultFile string) ([]Output, error) {
 	sort.Strings(names)
 	for _, name := range names {
 
-//line cmd/gtangle/gtangle.gw:259
+//line cmd/gtangle/gtangle.gw:260
 		path := filepath.Clean(name)
 		if written[path] {
 			file, ln := t.w.Origin(t.files[name][0].line)
@@ -174,7 +174,7 @@ func (t *Tangler) Tangle(defaultFile string) ([]Output, error) {
 		}
 		written[path] = true
 
-//line cmd/gtangle/gtangle.gw:240
+//line cmd/gtangle/gtangle.gw:241
 		out, err := t.renderOutput(name, t.files[name])
 		if err != nil {
 			return nil, err
@@ -188,7 +188,7 @@ func (t *Tangler) Tangle(defaultFile string) ([]Output, error) {
 	return outs, nil
 }
 
-//line cmd/gtangle/gtangle.gw:269
+//line cmd/gtangle/gtangle.gw:270
 func nonEmpty(pieces []codePiece) bool {
 	for _, p := range pieces {
 		if strings.TrimSpace(p.code) != "" {
@@ -198,7 +198,7 @@ func nonEmpty(pieces []codePiece) bool {
 	return false
 }
 
-//line cmd/gtangle/gtangle.gw:292
+//line cmd/gtangle/gtangle.gw:293
 func (t *Tangler) renderOutput(file string, pieces []codePiece) (Output, error) {
 	o := &buffer{t: t, atLineStart: true}
 	if err := t.expandPieces(pieces, o, nil); err != nil {
@@ -217,14 +217,14 @@ func (t *Tangler) renderOutput(file string, pieces []codePiece) (Output, error) 
 	return Output{File: file, Content: thinned}, nil
 }
 
-//line cmd/gtangle/gtangle.gw:332
+//line cmd/gtangle/gtangle.gw:354
 func thinLineMarks(src []byte) []byte {
 	marks, inline, ok := lineMarkLines(src)
 	if !ok || len(marks) == 0 {
 		return src
 	}
 
-//line cmd/gtangle/gtangle.gw:386
+//line cmd/gtangle/gtangle.gw:408
 	lines := strings.SplitAfter(string(src), "\n")
 	out := make([]byte, 0, len(src))
 	expFile, expLine, have := "", 0, false
@@ -253,10 +253,10 @@ func thinLineMarks(src []byte) []byte {
 	}
 	return out
 
-//line cmd/gtangle/gtangle.gw:338
+//line cmd/gtangle/gtangle.gw:360
 }
 
-//line cmd/gtangle/gtangle.gw:345
+//line cmd/gtangle/gtangle.gw:367
 func lineMarkLines(src []byte) (map[int]bool, map[int]bool, bool) {
 	fset := gotoken.NewFileSet()
 	f := fset.AddFile("", fset.Base(), len(src))
@@ -283,14 +283,14 @@ func lineMarkLines(src []byte) (map[int]bool, map[int]bool, bool) {
 	return marks, inline, !bad
 }
 
-//line cmd/gtangle/gtangle.gw:417
+//line cmd/gtangle/gtangle.gw:439
 func blankLine(s string) bool { return strings.TrimSpace(s) == "" }
 
 func betweenBlanks(prevBlank bool, lines []string, i int) bool {
 	return prevBlank && i+1 < len(lines) && blankLine(lines[i+1])
 }
 
-//line cmd/gtangle/gtangle.gw:426
+//line cmd/gtangle/gtangle.gw:448
 func parseLineMark(s string) (string, int, bool) {
 	rest := strings.TrimSuffix(strings.TrimSuffix(s, "\n"), "\r")
 	rest = strings.TrimPrefix(rest, "//line ")
@@ -305,7 +305,7 @@ func parseLineMark(s string) (string, int, bool) {
 	return rest[:i], n, true
 }
 
-//line cmd/gtangle/gtangle.gw:442
+//line cmd/gtangle/gtangle.gw:467
 func (t *Tangler) expandPieces(pieces []codePiece, o *buffer, stack []string) error {
 	for _, p := range pieces {
 		if err := t.expand(p.code, p.line, o, stack); err != nil {
@@ -315,7 +315,7 @@ func (t *Tangler) expandPieces(pieces []codePiece, o *buffer, stack []string) er
 	return nil
 }
 
-//line cmd/gtangle/gtangle.gw:457
+//line cmd/gtangle/gtangle.gw:482
 func (t *Tangler) expand(code string, line int, o *buffer, stack []string) error {
 	atoms := common.ScanCode(code)
 	for i, a := range atoms {
@@ -328,7 +328,7 @@ func (t *Tangler) expand(code string, line int, o *buffer, stack []string) error
 			o.atLineStart = false
 		case common.ARef:
 
-//line cmd/gtangle/gtangle.gw:495
+//line cmd/gtangle/gtangle.gw:520
 			name := t.w.Resolve(a.Text)
 			def, ok := t.defs[name]
 			if !ok {
@@ -339,7 +339,7 @@ func (t *Tangler) expand(code string, line int, o *buffer, stack []string) error
 			}
 			if o.lineHasCode() || codeFollows(atoms[i+1:]) {
 
-//line cmd/gtangle/gtangle.gw:524
+//line cmd/gtangle/gtangle.gw:549
 				sub := &buffer{t: t}
 				if err := t.expandPieces(def, sub, append(stack, name)); err != nil {
 					return err
@@ -351,7 +351,7 @@ func (t *Tangler) expand(code string, line int, o *buffer, stack []string) error
 				file, ln = t.w.Origin(line)
 				o.writeRaw(fmt.Sprintf("/*line %s:%d*/", file, ln))
 
-//line cmd/gtangle/gtangle.gw:505
+//line cmd/gtangle/gtangle.gw:530
 			} else {
 				o.newline()
 				if err := t.expandPieces(def, o, append(stack, name)); err != nil {
@@ -360,7 +360,7 @@ func (t *Tangler) expand(code string, line int, o *buffer, stack []string) error
 				o.newline()
 			}
 
-//line cmd/gtangle/gtangle.gw:469
+//line cmd/gtangle/gtangle.gw:494
 		case common.ATeX, common.AIndex, common.ALayout, common.AIndexDef:
 			// woven-output only; ignored by tangle
 		}
@@ -368,7 +368,7 @@ func (t *Tangler) expand(code string, line int, o *buffer, stack []string) error
 	return nil
 }
 
-//line cmd/gtangle/gtangle.gw:539
+//line cmd/gtangle/gtangle.gw:564
 func codeFollows(rest []common.Atom) bool {
 	for _, a := range rest {
 		switch a.Kind {
@@ -388,7 +388,7 @@ func codeFollows(rest []common.Atom) bool {
 	return false
 }
 
-//line cmd/gtangle/gtangle.gw:566
+//line cmd/gtangle/gtangle.gw:591
 func inlineText(b []byte, file string, ln int) (string, string, int) {
 	s := string(b)
 	for {
@@ -418,7 +418,7 @@ func inlineText(b []byte, file string, ln int) (string, string, int) {
 	return s, file, ln
 }
 
-//line cmd/gtangle/gtangle.gw:599
+//line cmd/gtangle/gtangle.gw:624
 func trailingLineComment(s string) int {
 	var l buffer
 	start := -1
@@ -435,7 +435,7 @@ func trailingLineComment(s string) int {
 	return -1
 }
 
-//line cmd/gtangle/gtangle.gw:622
+//line cmd/gtangle/gtangle.gw:647
 type buffer struct {
 	t           *Tangler
 	b           []byte
@@ -447,7 +447,7 @@ type buffer struct {
 	esc         bool // a backslash is pending inside a quoted string or rune
 }
 
-//line cmd/gtangle/gtangle.gw:639
+//line cmd/gtangle/gtangle.gw:664
 type goLex int
 
 const (
@@ -458,12 +458,12 @@ const (
 	lexRune
 	lexRaw
 
-//line cmd/gtangle/gtangle.gw:648
+//line cmd/gtangle/gtangle.gw:673
 )
 
 func (l goLex) spansLines() bool { return l == lexRaw || l == lexBlockComment }
 
-//line cmd/gtangle/gtangle.gw:657
+//line cmd/gtangle/gtangle.gw:682
 func (o *buffer) writeText(s string, line int) int {
 	if o.pasteNext {
 		s = strings.TrimLeft(s, " \t\n\r")
@@ -487,12 +487,12 @@ func (o *buffer) writeText(s string, line int) int {
 	return line
 }
 
-//line cmd/gtangle/gtangle.gw:684
+//line cmd/gtangle/gtangle.gw:709
 func (o *buffer) track(c byte) {
 	switch o.lex {
 	case lexCode:
 
-//line cmd/gtangle/gtangle.gw:709
+//line cmd/gtangle/gtangle.gw:734
 		if o.slash {
 			o.slash = false
 			switch c {
@@ -516,7 +516,7 @@ func (o *buffer) track(c byte) {
 			o.lex = lexRaw
 		}
 
-//line cmd/gtangle/gtangle.gw:688
+//line cmd/gtangle/gtangle.gw:713
 	case lexLineComment:
 		if c == '\n' {
 			o.lex = lexCode
@@ -528,7 +528,7 @@ func (o *buffer) track(c byte) {
 		o.star = c == '*'
 	case lexQuote, lexRune:
 
-//line cmd/gtangle/gtangle.gw:733
+//line cmd/gtangle/gtangle.gw:762
 		switch {
 		case o.esc:
 			o.esc = false
@@ -540,7 +540,7 @@ func (o *buffer) track(c byte) {
 			o.lex = lexCode
 		}
 
-//line cmd/gtangle/gtangle.gw:699
+//line cmd/gtangle/gtangle.gw:724
 	case lexRaw:
 		if c == '`' {
 			o.lex = lexCode
@@ -548,7 +548,7 @@ func (o *buffer) track(c byte) {
 	}
 }
 
-//line cmd/gtangle/gtangle.gw:751
+//line cmd/gtangle/gtangle.gw:780
 func (o *buffer) lineMark(line int) {
 	file, ln := o.t.w.Origin(line)
 	o.b = append(o.b, fmt.Sprintf("//line %s:%d\n", file, ln)...)
