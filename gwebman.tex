@@ -472,9 +472,13 @@ Make sure \TeX\ can find \cw{gwebmac.tex} (the installer below puts it on the
 search path; otherwise set \cw{TEXINPUTS}).
 
 Both tools report, each with a \cw{file:line} location, an unterminated control
-code, a reference to an undefined section, an ambiguous \cw{...} abbreviation, or
-a section defined but never used. These are warnings; \cw{gtangle} stops only if
-it must actually expand a reference that was never defined.
+code, a reference to an undefined section, an ambiguous \cw{...} abbreviation, a
+section defined but never used, a vertical bar in the prose that is never closed,
+an \cw{@f} or \cw{@s} without its two identifiers, an \cw{@i} that names no file,
+and an \cw{@c} or a directive in the middle of a code part. These are warnings;
+\cw{gtangle} stops only if it must actually expand a reference that was never
+defined, or if two outputs, say the unnamed code of \cw{wc.gw} and an
+\cw{@(wc.go@>=}, would go to the same file.
 
 \chapter{Installing \.{GWEB}}
 \noindent Only \cw{gtangle} is committed as \GO/, so it alone installs the \GO/

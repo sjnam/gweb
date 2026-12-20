@@ -213,12 +213,16 @@ func New(w *common.Web) *Tangler {
 }
 
 @ |Tangle| produces all output files: first the unnamed program (written to
-|defaultFile|), then each \.{@@(file@@>=} target in sorted order.
+|defaultFile|), then each \.{@@(file@@>=} target in sorted order. Nothing is
+written to disk until all of them are done, so an error leaves the old files
+alone.
 @<Produce all output files@>=
 func (t *Tangler) Tangle(defaultFile string) ([]Output, error) {
 	var outs []Output
+	written := map[string]bool{} // the files that already have an output
 
 	if nonEmpty(t.main) {
+		written[filepath.Clean(defaultFile)] = true
 		out, err := t.renderOutput(defaultFile, t.main)
 		if err != nil {
 			return nil, err
@@ -232,6 +236,7 @@ func (t *Tangler) Tangle(defaultFile string) ([]Output, error) {
 	}
 	sort.Strings(names)
 	for _, name := range names {
+		@<Make sure that no other output goes to the file |name|@>
 		out, err := t.renderOutput(name, t.files[name])
 		if err != nil {
 			return nil, err
@@ -244,6 +249,19 @@ func (t *Tangler) Tangle(defaultFile string) ([]Output, error) {
 	}
 	return outs, nil
 }
+
+@ In \.{wc.gw} the unnamed program goes to \.{wc.go}, and so does an
+\.{@@(wc.go@@>=}; written one after the other, the second would wipe out the first.
+(\.{ctangle} says nothing in such a case, and the program is gone.) Two names like
+\.{a.go} and \.{./a.go} clash just as well, so the names are compared after
+|filepath.Clean|.
+@<Make sure that no other output goes to the file |name|@>=
+path := filepath.Clean(name)
+if written[path] {
+	file, ln := t.w.Origin(t.files[name][0].line)
+	return nil, fmt.Errorf("%s:%d: @@(%s@@>= would overwrite another output of this web", file, ln, name)
+}
+written[path] = true
 
 @ |nonEmpty| reports whether any piece carries non-blank code, so a destination
 made only of whitespace does not produce an empty output file.
@@ -882,6 +900,23 @@ var _ = @@<a@@>
 	_, err := New(common.ParseString(src)).Tangle("p.go")
 	if err == nil || !strings.Contains(err.Error(), "circular") {
 		t.Errorf("want circular-reference error, got %v", err)
+	}
+}
+
+@ Two outputs for one file are an error, whether the other one is the unnamed
+program or a section that spells the name differently. With no unnamed program,
+a section may well write the default file.
+@(gtangle_test.go@>=
+func TestTangleDuplicateOutput(t *testing.T) {
+	const a, b = "@@ a\n@@(p.go@@>=\npackage main\n", "@@ b\n@@(./p.go@@>=\nvar x int\n"
+	for _, src := range []string{"@@ c\n@@c\npackage main\n" + a, a + b} {
+		_, err := New(common.ParseString(src)).Tangle("p.go")
+		if err == nil || !strings.Contains(err.Error(), "overwrite") {
+			t.Errorf("want an error for %q, got %v", src, err)
+		}
+	}
+	if outs, err := New(common.ParseString(a)).Tangle("p.go"); err != nil || len(outs) != 1 {
+		t.Errorf("one output for the default file: got %v, %v", outs, err)
 	}
 }
 

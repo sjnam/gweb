@@ -88,8 +88,9 @@ type Web struct {
 
 @ The file-based entry points. |Parse| handles the common case; |ParseWithChange|
 adds \.{CWEB}'s change-file mechanism. Each expands \.{@@i} includes, joins the
-result into one combined source string, parses it, and records where it came
-from before running the shared bookkeeping.
+result into one combined source string, and parses it, knowing already where each
+line came from, so that the parser can cite the place in a warning. The shared
+bookkeeping comes last.
 @<Parse a web from a file@>=
 func Parse(filename string) (*Web, error) {
 	return ParseWithChange(filename, "")
@@ -102,9 +103,8 @@ func ParseWithChange(filename, changeFile string) (*Web, error) {
 	}
 	@<Apply the change file, if any@>
 	src := strings.Join(lines, "\n")
-	w := parse(src)
-	w.file = filename
-	w.locs = locs
+	w := &Web{file: filename, locs: locs}
+	w.parse(src)
 	@<Flag the sections a change file touched@>
 	w.finish(src)
 	return w, nil
@@ -154,7 +154,8 @@ file-based entries all end in |finish|, the post-parse bookkeeping that resolves
 section names and gathers the parse-time diagnostics.
 @<Parse a web from a file@>=
 func ParseString(src string) *Web {
-	w := parse(src)
+	w := &Web{}
+	w.parse(src)
 	w.finish(src)
 	return w
 }
@@ -577,7 +578,8 @@ func scanStruct(src string, i int) ctrl {
 skipping everything else. It is used inside code parts, where \.{@@c}, \.{@@d}, and
 \.{@@f} never legitimately appear---a section's directives belong to its
 definition part, and |hoistLimboDirectives| keeps an included web's own from
-drifting past it.
+drifting past it. One that does appear is passed over here, and |parse| warns of
+it.
 @<Scan forward to a control code@>=
 func findNextSection(src string, i int) ctrl {
 	n := len(src)
@@ -654,16 +656,15 @@ i = after // a reference, not a definition
 
 @ The main loop. |parse| splits the source into limbo and sections, and for
 each section into its \TEX/, definition, and code parts.
-Limbo runs until the first section break. Format directiveas placed there
+Limbo runs until the first section break. Format directives placed there
 (\.{@@f}/\.{@@s}, a common \.{CWEB} idiom) are extracted and removed from the copied
 \TEX/ so they apply globally rather than printing literally.
 @<The main parse loop@>=
-func parse(src string) *Web {
-	w := &Web{}
+func (w *Web) parse(src string) {
 	n := len(src)
 
 	first := findNextSection(src, 0)
-	w.Limbo, w.Formats = extractLimboFormats(src[:first.pos])
+	w.Limbo, w.Formats = w.extractLimboFormats(src[:first.pos])
 	i := first.pos
 
 	num := 0
@@ -687,9 +688,11 @@ func parse(src string) *Web {
 		if sec.Starred {
 			sec.Title = extractTitle(sec.Tex)
 		}
+		@<Warn about a bar that the commentary leaves open@>
 
 		@<Collect the section's definition part@>
 		@<Collect the section's code part@>
+		@<Warn about the control codes that a code part drops@>
 
 		w.Sections = append(w.Sections, sec)
 		if ct.kind == cEOF && sec.Code == "" {
@@ -699,12 +702,91 @@ func parse(src string) *Web {
 			break
 		}
 	}
-	return w
 }
+
+@ |warn| files a warning about the place |off| in the source.
+@<The main parse loop@>=
+func (w *Web) warn(src string, off int, msg string) {
+	w.Warnings = append(w.Warnings, fmt.Sprintf("%s: %s", w.at(lineAt(src, off)), msg))
+}
+
+@ A \.{\|...\|} that is never closed takes in all that is left of the commentary,
+and \.{gweave} sets it as code: whole paragraphs run together in italics. Nothing
+else gives the mistake away, so we look for it here, as \.{cweave} does when it
+says \.{Missing '\|' after C text}. The scan must see the bars that |processTex| of
+\.{gweave} sees. A \.{\\\|} is a literal bar, inside a span or out of it; and
+outside a span the codes that run up to an \.{@@>} are passed over whole, since the
+bars in the name of a section are that name's own business.
+@<Warn about a bar that the commentary leaves open@>=
+open := -1 // where the span now being read begins
+for j := 0; j < len(sec.Tex); j++ {
+	switch c := sec.Tex[j]; {
+	case c == '\\' && j+1 < len(sec.Tex) && sec.Tex[j+1] == '|':
+		j++
+	case c == '|' && open < 0:
+		open = j
+	case c == '|':
+		open = -1
+	case c == '@@' && open < 0 && j+1 < len(sec.Tex):
+		@<Pass over a control code in the commentary@>
+	}
+}
+if open >= 0 {
+	w.warn(src, i+open, "missing `|' to close the code that begins here")
+}
+
+@ The atsign is at |j|, and the loop itself will step past the last character.
+@<Pass over a control code in the commentary@>=
+switch sec.Tex[j+1] {
+case '@@':
+	j++
+case '<', '^', '.', ':', 'q':
+	if end := indexFrom(sec.Tex, "@@>", j+2); end >= 0 {
+		j = end + 1
+	}
+}
+
+@ A section has one code part, and what \.{@@d}, \.{@@f}, or \.{@@s} asks for comes
+before it. If one of them, or another \.{@@c}, turns up in the code part, the two
+characters of the control code are dropped, as any that means nothing there is,
+but the words after them stay and are tangled as \GO/. With luck the result does not compile;
+without it, two programs have become one in silence. The usual cause is a
+forgotten \.{@@} and space at the head of a new section, so that is what the
+warning suggests.
+@<Warn about the control codes that a code part drops@>=
+for j := 0; j+1 < len(sec.Code); j++ {
+	if sec.Code[j] != '@@' {
+		continue
+	}
+	switch c := sec.Code[j+1]; c {
+	case 'c', 'p', 'd', 'f', 's':
+		w.warn(src, i-len(sec.Code)+j,
+			fmt.Sprintf("`@@%c' is ignored in a code part (no new section?)", c))
+		j++
+	@<Pass over any other control code in the code part@>
+	}
+}
+
+@ The code part ends at |i|, which is how the warning above finds its place. Here,
+as in |ScanCode|, the codes with an argument hide what is in it, and so does a
+\.{@@\%} comment.
+@<Pass over any other control code in the code part@>=
+case '<', '=', 't', '^', '.', ':', 'q':
+	if end := indexFrom(sec.Code, "@@>", j+2); end >= 0 {
+		j = end + 1
+	} else {
+		j = len(sec.Code)
+	}
+case '%':
+	for j < len(sec.Code) && sec.Code[j] != '\n' {
+		j++
+	}
+default:
+	j++
 
 @ The definition part is a run of \.{@@d} / \.{@@f} / \.{@@s} directives. Each only
 registers a format hint on the section; none of them tangles to code (see the
-definition-part directive sections above).
+definition-part directive sections below).
 @<Collect the section's definition part@>=
 for ct.kind == cDefn || ct.kind == cFormat {
 	nx := scanStruct(src, ct.end)
@@ -713,6 +795,8 @@ for ct.kind == cDefn || ct.kind == cFormat {
 		sec.Formats = append(sec.Formats, parseMacro(seg)...)
 	} else if f, ok := parseFormat(seg); ok {
 		sec.Formats = append(sec.Formats, f)
+	} else {
+		w.warn(src, ct.pos, badFormat)
 	}
 	ct = nx
 }
@@ -780,7 +864,12 @@ func titleEnd(s string) int {
 }
 
 @ |scanDiagnostics| walks the source looking for malformed control codes---%
-currently argument-terminated codes missing their closing \.{@@>}.
+argument-terminated codes missing their closing \.{@@>}, and any \.{@@i} still
+there at the beginning of a line. Every good one has been replaced by the file it
+names before the parser starts, so one that is left names no file, or came in
+with a change file, whose lines are not searched for includes. An \.{@@i} farther
+along a line was never a directive; I first warned of those too, and at once
+heard about a \TEX/ comment that only mentioned \.{@@i}.
 @<Scan for malformed control codes@>=
 func (w *Web) scanDiagnostics(src string) []string {
 	var warns []string
@@ -801,6 +890,17 @@ func (w *Web) scanDiagnostics(src string) []string {
 			} else {
 				i = end + 2
 			}
+		case 'i':
+			bol := strings.LastIndexByte(src[:i], '\n') + 1
+			if strings.TrimSpace(src[bol:i]) == "" {
+				warns = append(warns, fmt.Sprintf("%s: `@@i' includes nothing here",
+					w.at(lineAt(src, i))))
+			}
+			i += 2
+		case '%':
+			for i < n && src[i] != '\n' {
+				i++
+			}
 		default:
 			i += 2
 		}
@@ -809,7 +909,11 @@ func (w *Web) scanDiagnostics(src string) []string {
 }
 
 @ |parseFormat| parses the body of an \.{@@f} or \.{@@s} directive: two identifiers.
+With fewer there is nothing it could mean, so the caller, who knows the place,
+warns with |badFormat|.
 @<Parse the definition-part directives@>=
+const badFormat = "improper format definition: `@@f' and `@@s' need two identifiers"
+@#
 func parseFormat(seg string) (Format, bool) {
 	fields := strings.Fields(seg)
 	if len(fields) < 2 {
@@ -845,7 +949,7 @@ returns the cleaned text together with the formats. A \.{@@q...@@>} source comme
 is dropped, as it is everywhere; other control codes and argument-terminated
 groups are copied through unchanged.
 @<Parse the definition-part directives@>=
-func extractLimboFormats(src string) (string, []Format) {
+func (w *Web) extractLimboFormats(src string) (string, []Format) {
 	var b strings.Builder
 	var formats []Format
 	n := len(src)
@@ -906,6 +1010,8 @@ if c == 'd' {
 	j = endOfFormatArgs(src, i+2, n)
 	if f, ok := parseFormat(src[i+2:j]); ok {
 		fs = []Format{f}
+	} else {
+		w.warn(src, i, badFormat)
 	}
 }
 formats = append(formats, fs...)
@@ -1547,6 +1653,13 @@ func TestDiagnostics(t *testing.T) {
 			"@@ a\n@@<Set X@@>=\n1\n@@ b\n@@<Set Y@@>=\n2\n@@ c\n@@c\n@@<Set...@@>\n",
 			"ambiguous prefix <Set...>",
 		},
+		{"open bar", "@@ a\n\nAn |open bar.\n@@c\npackage main\n", "line 3: missing `|'"},
+		{"open bar after a closed one", "@@ a |x|\n|y \\| z\n", "line 2: missing `|'"},
+		{"second code part", "@@ x\n@@c\npackage main\n@@c\nvar x int\n", "line 4: `@@c' is ignored"},
+		{"late directive", "@@ x\n@@<a@@>=\ny()\n@@d Bar\n", "line 4: `@@d' is ignored"},
+		{"short format", "@@ x\n@@f alone\n@@c\npackage main\n", "line 2: improper format"},
+		{"short format in limbo", "\\relax\n@@s alone\n@@ x\n", "line 2: improper format"},
+		{"nameless include", "@@ x\n@@i\n@@c\npackage main\n", "line 2: `@@i' includes nothing"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -1555,6 +1668,39 @@ func TestDiagnostics(t *testing.T) {
 				t.Errorf("want a warning containing %q, got %v", c.want, w.Warnings)
 			}
 		})
+	}
+}
+
+@ The other half of a good diagnostic is to keep quiet about a web that is right.
+Each of these holds the characters that the checks look for, but where they are
+harmless: a bar that is literal, or that belongs to the name of a section or an
+index entry; a control code that is doubled, or hidden in a comment or in verbatim
+text.
+@(common_test.go@>=
+func TestDiagnosticsKeepQuiet(t *testing.T) {
+	cases := []string{
+		"@@ a \\| b, |x \\| y|, |z|\n",
+		"@@ write @@@@c, @@@@i, and @@@@\\|\n",
+		"% shared by @@i\n@@ x @@i y\n",
+		`@@ see @@<the |x|@@> and @@^bar |@@> and @@q a | b @@>
+@@c
+@@<the |x|@@>
+@@ y
+@@<the |x|@@>=
+1
+`,
+		`@@ x
+@@c
+package main // @@@@c and @@@@d
+@@% @@c @@d
+@@=@@c@@>
+`,
+		"@@s a b @@f c d\n@@ x\n@@d one two\n@@f e TeX\n@@c\npackage main\n",
+	}
+	for _, src := range cases {
+		if w := ParseString(src); len(w.Warnings) > 0 {
+			t.Errorf("unexpected warnings for %q: %v", src, w.Warnings)
+		}
 	}
 }
 
