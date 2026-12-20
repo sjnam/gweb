@@ -2212,7 +2212,9 @@ func blockCommentDelims(text string) (open, close, body string) {
 @ |renderName| typesets a section name for text mode: a \.{\|...\|} span is set as
 inline code, as in \.{CWEB} section names, and the rest is passed through verbatim as
 \TEX/, so control sequences (a typewriter group, say) and math typeset, exactly as
-in a starred-section title. A \.{@@(file@@>=} name is different: it is a literal
+in a starred-section title. A doubled \.{@@@@} in it is one \.{@@}, as everywhere else;
+|inlineCode| sees to that within the bars, and we must do it outside them.
+A \.{@@(file@@>=} name is different: it is a literal
 file path, not \TEX/, so it is set in typewriter with its specials escaped (an
 underscore in a name like \.{squint\_test.go} would otherwise derail \TEX/).
 @<Render a section name@>=
@@ -2234,7 +2236,7 @@ func (wv *Weaver) renderName(name string) string {
 		for i < n && name[i] != '|' && !(name[i] == '\\' && i+1 < n && name[i+1] == '|') {
 			i++
 		}
-		b.WriteString(name[start:i])
+		b.WriteString(strings.ReplaceAll(name[start:i], "@@@@", "@@"))
 	}
 	return b.String()
 }
@@ -3677,7 +3679,8 @@ type manualEntry struct {
 
 @ The tables start out empty, and these little methods fill them. They only ever
 add, and adding the same thing to a set twice does no harm, so the second pass over
-the web may call them all over again.
+the web may call them all over again. The text of a manual entry comes as it was
+typed, so a doubled \.{@@@@} in it becomes one here.
 @<Build and fill the tables@>=
 func newXref() *xref {
 	return &xref{
@@ -3702,7 +3705,7 @@ func (x *xref) noteHead(name string, k tokKind)    { x.identHead[name] = k }
 func (x *xref) addSectionDef(name string, sec int) { addTo(x.sectionDefs, name, sec) }
 func (x *xref) addSectionUse(name string, sec int) { addTo(x.sectionUses, name, sec) }
 func (x *xref) addManualIndex(kind byte, text string, sec int) {
-	x.manualIndex = append(x.manualIndex, manualEntry{kind, text, sec})
+	x.manualIndex = append(x.manualIndex, manualEntry{kind, strings.ReplaceAll(text, "@@@@", "@@"), sec})
 }
 
 @ |sortedKeys| orders a section set, and |secList| renders it as hyperlinks with
@@ -5937,6 +5940,35 @@ w * h
 	}
 	if !strings.Contains(out, `\D{2}{`+want+`}`) {
 		t.Errorf("definition headline should typeset |area| as code; missing %q in:\n%s", want, out)
+	}
+}
+
+@ A doubled \.{@@@@} prints as one in a section name, inside the bars of a
+\.{\|...\|} or not, and in each of the three kinds of index entry, whether they stand
+in the prose or in the code. \.{cweave} does the same.
+@(gweave_test.go@>=
+func TestWeaveDoubledAtsign(t *testing.T) {
+	out := weaveString(t, `@@ See @@<Skip \.{@@@@y} and |'@@@@'|@@>.
+@@^rom@@@@x@@>@@.tt@@@@x@@>@@:k@@@@x}{y@@@@z@@>
+@@c
+@@<Skip \.{@@@@y} and |'@@@@'|@@> @@^code@@@@x@@>
+
+@@ def
+@@<Skip \.{@@@@y} and |'@@@@'|@@>=
+x
+`)
+	for _, want := range []string{
+		`\X{2}{Skip \.{@@y} and \PB{\ST{'@@'}}}`,
+		`\D{2}{Skip \.{@@y} and \PB{\ST{'@@'}}}`,
+		`\NS{Skip \.{@@y} and \PB{\ST{'@@'}}}`,
+		`\IR{rom@@x}`, `\IT{tt@@x}`, `\IC{k@@x}{y@@z}`, `\IR{code@@x}`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("woven output missing %q\n---\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "@@@@") {
+		t.Errorf("a doubled atsign is left in\n%s", out)
 	}
 }
 
