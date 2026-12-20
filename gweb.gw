@@ -2,8 +2,6 @@
 % This master simply \i-includes the three component webs in reading order;
 % it is meant for gweave only (the components are what `make tangle' builds).
 
-@d os.Stdin os.Stdout os.Stderr
-
 \def\title{GWEB (Version 0.12.1)}
 \def\topofcontents{\null\vfill
   \centerline{\titlefont Literate programming system for the Go}
@@ -12,6 +10,22 @@
   \vfill}
 \def\botofcontents{\vfill\centerline{\smallfont
   Soojin Nam, 2026. Released into the public domain.}}
+
+% The contents page comes first. \con typesets it here, in limbo, from the .toc
+% that the previous run left behind, so a fresh document must be typeset twice;
+% `make selfdoc' sees to that. This is the trick of Knuth's interval.w, fitted to
+% gwebmac: \con sets the contents only when \toc is open, which happens at the
+% first starred section, so \tocopentrue pretends that it is; and \secsfalse
+% keeps \con from closing the group of the section names, not begun yet. Last,
+% \confalse drops the contents page at the end.
+\newread\tocfile \openin\tocfile=\contentsfile\relax
+\ifeof\tocfile \message{Typeset once more to get the table of contents.}
+\else \closein\tocfile
+  {\output={\plainoutput}\vsize=\pageheight \hsize=\pagewidth
+   \tocopentrue \secsfalse \titletrue \def\end{\vfil\eject}\con}
+  \pageno=1
+\fi
+\confalse
 
 @** Introduction.
 This is \.{GWEB}, a literate-programming system for the \GO/ language, modeled

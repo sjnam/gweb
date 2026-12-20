@@ -61,11 +61,18 @@ bootstrap:
 
 # Weave GWEB's own sources into a typeset PDF of the whole system. gweb.gw is the
 # master that @i-includes the three component webs in reading order. Needs a
-# TeX engine (pdftex) that can find gwebmac.tex.
+# TeX engine (pdftex) that can find gwebmac.tex. The contents page comes first and
+# is set from the gweb.toc of the previous run, so we typeset until that file no
+# longer changes: twice the first time, since the contents page does not move the
+# page numbers of the text.
 selfdoc: build
 	@mkdir -p build
 	$(BIN)/gweave -o build gweb.gw gweb.ch
-	cd build && TEXINPUTS="$(CURDIR):" pdftex -interaction=nonstopmode gweb.tex
+	cd build && for i in 1 2 3; do \
+		cp gweb.toc gweb.toc.old 2>/dev/null || : >gweb.toc.old; \
+		TEXINPUTS="$(CURDIR):" pdftex -interaction=nonstopmode gweb.tex || exit 1; \
+		cmp -s gweb.toc.old gweb.toc && break; \
+	done; rm -f gweb.toc.old
 	@echo "selfdoc: wrote build/gweb.pdf"
 
 # The GWEB manual: a plain-TeX document that \input's gwebmac, formatted in the
