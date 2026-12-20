@@ -9,7 +9,7 @@
 
 @** Processor gweave.
 This is the command-line front end of \.{gweave}; the weave engine it drives is
-defined in the second half of this web. The input may be named with or without
+defined in the chapters after it. The input may be named with or without
 its \.{.gw} extension, as \.{CWEB}'s may without \.{.w}: \.{gweave wc} reads
 \.{wc.gw} (see |DefaultExt|). The woven document
 is written to the input's base name with a \.{.tex} extension; process it with a
@@ -50,7 +50,7 @@ import (
 \.{-version} it just prints the version; otherwise it prints a one-line banner
 to the standard error, in the style of \.{CWEB}, before processing. The flag
 \.{-gotypes}, on unless you say \.{-gotypes=false}, is explained with the type
-checker it calls in, below.
+checker it calls in, in the last chapter before the tests.
 @<The command's entry point@>=
 func main() {
 	outDir := flag.String("o", "", "output directory (default: input file's directory)")
@@ -133,375 +133,8 @@ func run(input, changeFile, outDir string, goTypes bool) error {
 	return nil
 }
 
-@* Types and constants from the \GO/ type checker.
-\.{gweave} sets in bold the types a web declares, and an \.{@@s foo.Bar int}
-asks for the same of a type declared elsewhere. In December 2026 I wove the five
-webs of mpresty, a server of mine, and found that the list of such directives
-they share had missed five types, |render.Options| among them, which is declared
-in a sibling web. Nobody
-can keep such a list by hand, but the \GO/ type checker knows exactly which names
-are types, since it has to. So \.{gweave} type-checks the
-package that \.{gtangle} has written beside the web, and sets in bold every
-qualified name |foo.Bar| that resolves to an imported type, and every type
-declared at the package level, even in a file the web does not hold.
-At first this took a flag, \.{-gotypes}, but I soon found myself giving it
-everywhere, so now it is the default, and \.{-gotypes=false} turns it off.
-
-Constants are the same story. Without the checker, a constant the web declares
-follows the rule of \.{cweave}, typewriter for a name in capitals and italic for
-the rest, and an imported one is italic unless an \.{@@d http.StatusOK} asks
-otherwise; in mpresty that took an \.{@@d} for each of them. With the checker, a
-qualified name |foo.Bar| that resolves to an imported constant is set
-in typewriter, like the predeclared |true| and |nil|, and so is a constant that
-comes from an \.{import . "net/http"} and is used without a qualifier.
-
-For a while every constant the package declares was set in typewriter too. But a
-|limit| or a |red| of my own is a name like any other in the program, and looks
-better in italic; if I want it otherwise, there is \.{@@d}. So the package's own
-constants keep to names without a lowercase letter, with or without the checker.
-What the checker adds is a constant declared in a file that the web does not hold,
-and a constant of one letter like |N|, which \.{cweave} would leave in italic: here
-it is known to be a constant, and known to be nothing else.
-
-There is one catch. \.{gweave} formats a name, not a place: a |const N = 3| in
-one function would set in typewriter every |N| of the web, the type parameters
-too. So a constant is left to the rule without the checker when the package also
-uses its name for something else---a variable, a field, a function, a type, a
-label, even in another scope. A qualified name has no such trouble, since
-|foo.Bar| is all the qualifier |foo| can mean.
-
-The names go in through |noteFormat|, after the directives and the detected
-declarations, so an explicit \.{@@f}, \.{@@s}, or \.{@@d} still wins. A
-qualified name is also left alone when its bare name already had a format before
-the checker was asked: an \.{@@f Bar x} means every |Bar|, and a |Bar| that is
-bold already needs nothing more. The bare names are looked up in a copy of the
-formats taken beforehand, since a type |Bar| that the checker itself finds in
-the package must not decide, by the order of a map, how |foo.Bar| comes out. A
-failure is only a warning; the type checker cannot be expected to make sense of
-a package whose \.{.go} is stale, and the web is still woven, with whatever
-names could be found.
-@<Format the types and constants that the \GO/ type checker finds@>=
-@<Find the directories |dirs| to check, and the web's |own| \GO/ files@>
-found, err := goCheckedNames(dirs, own)
-if err != nil {
-	fmt.Fprintln(os.Stderr, "gweave: warning: -gotypes:", err)
-}
-before := maps.Clone(wv.format)
-for name, kind := range found {
-	bare := name[strings.LastIndexByte(name, '.')+1:]
-	if _, ok := before[bare]; !ok {
-		wv.noteFormat(name, kind)
-	}
-}
-
-@ A web may also bring in others by \.{@@i}, as \.{gweb.gw} brings in the webs of
-\.{GWEB} only to print them together; it has no \GO/ beside it, but they do. So
-the checker looks beside every file that holds some of the web's code, and their
-names are put together as if they came from one package. It does not look beside
-a file of nothing but macros and directives, such as the limbo that the webs of a
-module share, which often sits in the directory of some other package. The webs of
-\.{GWEB} themselves used to share a file of \.{@@s} and \.{@@d} directives,
-\.{types.gw}, and this is what let me throw it away.
-
-The checker is also told, in |own|, which \GO/ files are the web's own, the
-default \.{.go} of each file that holds its code and the outputs of
-\.{@@(file@@>=}, for the sake of a directory that holds several programs.
-@<Find the directories |dirs| to check, and the web's |own| \GO/ files@>=
-var dirs []string
-own := map[string]bool{}
-for _, file := range append([]string{input}, w.CodeFiles()...) {
-	own[filepath.Clean(strings.TrimSuffix(file, filepath.Ext(file))+".go")] = true
-	dir := filepath.Dir(file)
-	if slices.Contains(dirs, dir) {
-		continue
-	}
-	dirs = append(dirs, dir)
-	for name := range wv.isFile {
-		own[filepath.Join(dir, name)] = true
-	}
-}
-
-@ |goCheckedNames| returns, for each name of a type or a constant found in the
-\GO/ files in |dirs|, the class to set it in: |tkBuiltin|, what \.{@@s name int}
-gives, or |tkMacro|, what \.{@@d name} gives. With them comes an error that is
-only for reporting: the names it could find come back even so. The type checker
-reports every error it meets, and |note| keeps the first one, counting the rest; an
-error seen again in another pass, as described below, is not counted twice. The
-paths in |own| are those of the files that the web itself tangles to.
-
-The files are parsed once, but type-checked once for each operating system they
-are written for. A file like \.{confine\_linux.go} is not built on a Mac, and
-its |unix.LandlockRulesetAttr| would never be found if only the host system were
-asked; so the host system, and every system named by a file name or a build
-constraint, gets a pass of its own. The architecture is always the host's.
-@<Ask the \GO/ type checker for the names of types and constants@>=
-func goCheckedNames(dirs []string, own map[string]bool) (map[string]tokKind, error) {
-	fset := gotoken.NewFileSet()
-	seen := map[string]tokKind{}
-	consts := map[string]bool{} // names the packages give to constants to be set in typewriter
-	others := map[string]bool{} // names they give to anything else
-	errs := map[string]bool{}
-	var firstErr error
-	note := func(err error) {
-		if !errs[err.Error()] {
-			errs[err.Error()] = true
-			if firstErr == nil {
-				firstErr = err
-			}
-		}
-	}
-	for _, dir := range dirs {
-		@<Parse the \GO/ files in |dir|, and gather the systems they are built for@>
-		for _, goos := range systems {
-			@<Type-check the packages in |dir| as built for |goos|@>
-		}
-	}
-	@<Note each name in |consts| that is not in |others|@>
-	if len(errs) > 1 {
-		firstErr = fmt.Errorf("%v (and %d more errors)", firstErr, len(errs)-1)
-	}
-	return seen, firstErr
-}
-
-@ A \GO/ file that does not parse means the tangled code is broken, and then
-there is nothing to ask the type checker about this directory. Nor is there if
-\.{gtangle} has written no \GO/ here, but that is no error: a web may be woven
-without ever being tangled, as \.{gweb.gw} is.
-@<Parse the \GO/ files in |dir|, and gather the systems they are built for@>=
-paths, err := filepath.Glob(filepath.Join(dir, "*.go"))
-if err != nil {
-	note(err)
-}
-var files []*ast.File
-sys := map[string]bool{build.Default.GOOS: true}
-for _, p := range paths {
-	f, err := parser.ParseFile(fset, p, nil, parser.ParseComments)
-	if err != nil {
-		note(err)
-		files = nil
-		break
-	}
-	files = append(files, f)
-	@<Add to |sys| each system that |p| or its build constraints name@>
-}
-systems := make([]string, 0, len(sys))
-for s := range sys {
-	systems = append(systems, s)
-}
-sort.Strings(systems)
-
-@ I do not evaluate the constraints, which would tell me only whether a file is
-built for one given system; I just pick out the words that name a system. A
-\.{//go:build !windows} then costs a pass for Windows, where the file is not
-built at all, but no file is ever left out of the passes that would build it.
-The same goes for a file named \.{linux.go}, which \GO/ builds everywhere. The
-list of systems is |knownOS| in the standard package \.{go/build}, which does
-not export it.
-@<Add to |sys| each system that |p| or its build constraints name@>=
-words := filepath.Base(p)
-for _, cg := range f.Comments {
-	if cg.Pos() > f.Package {
-		break // build constraints stand before the package clause
-	}
-	for _, c := range cg.List {
-		if constraint.IsGoBuild(c.Text) || constraint.IsPlusBuild(c.Text) {
-			words += " " + c.Text
-		}
-	}
-}
-for _, w := range strings.FieldsFunc(words, func(r rune) bool {
-	return !unicode.IsLetter(r) && !unicode.IsDigit(r)
-}) {
-	if knownOS[w] {
-		sys[w] = true
-	}
-}
-
-@ @<Ask the \GO/ type checker for the names of types and constants@>=
-var knownOS = map[string]bool{
-	"aix": true, "android": true, "darwin": true, "dragonfly": true,
-	"freebsd": true, "hurd": true, "illumos": true, "ios": true, "js": true,
-	"linux": true, "nacl": true, "netbsd": true, "openbsd": true, "plan9": true,
-	"solaris": true, "wasip1": true, "windows": true, "zos": true,
-}
-
-@ The source importer of \.{go/importer} reads the imported packages from their
-\GO/ source, so it needs no compiled export data and works for any system; but
-it always builds for |build.Default|, the context of the host. So for each pass
-I set that variable's system, and put it back afterwards. This is no way to
-treat a global in a library, but \.{gweave} is a command, and does nothing else
-meanwhile. The context's directory is set too: the importer finds a package of
-a module by running \.{go list} there, and from anywhere else, such as the
-directory \.{gweave} was started in, the module would not be found. Cgo is
-turned off, so that a package like \.{net} comes in its pure \GO/ form and no
-\CEE/ compiler is needed, and the package's own |import "C"|, if any, is faked.
-
-The files that this system builds are grouped by their package clause: the
-package and its in-package tests are one package, and the external tests of a
-\.{foo\_test} are another, which imports the first from its source on disk.
-@<Type-check the packages in |dir| as built for |goos|@>=
-saved := build.Default
-build.Default.GOOS = goos
-build.Default.Dir = dir
-build.Default.CgoEnabled = false
-imp := importer.ForCompiler(fset, "source", nil)
-pkgs := map[string][]*ast.File{}
-var order []string // package names in the order first met, for a steady first error
-for i, f := range files {
-	if ok, err := build.Default.MatchFile(dir, filepath.Base(paths[i])); err != nil || !ok {
-		continue
-	}
-	if pkgs[f.Name.Name] == nil {
-		order = append(order, f.Name.Name)
-	}
-	pkgs[f.Name.Name] = append(pkgs[f.Name.Name], f)
-}
-for _, pkg := range order {
-	@<If |pkg| is several programs, keep only the web's own files@>
-	@<Type-check the files of |pkg|, noting the names in |seen|@>
-}
-build.Default = saved
-
-@ The examples of \.{GWEB} live in one directory, each a program of its own with
-its own |main|, and people keep their small programs like that, running them one
-at a time with \.{go run wc.go}. Such a directory is no package. Checked as one, it
-would fail with |main| redeclared, and worse, a type or constant of one program
-would set its class in all the others. So when more than one file declares the
-function |main|, only the files that this web tangles to are checked. The name of
-a file comes from |fset.File|, since |fset.Position| would follow the
-\.{//line} directives back to the web.
-@<If |pkg| is several programs, keep only the web's own files@>=
-var mains int
-var ours []*ast.File
-for _, f := range pkgs[pkg] {
-	if own[fset.File(f.Package).Name()] {
-		ours = append(ours, f)
-	}
-	for _, d := range f.Decls {
-		if fn, ok := d.(*ast.FuncDecl); ok && fn.Recv == nil && fn.Name.Name == "main" {
-			mains++
-		}
-	}
-}
-if pkg == "main" && mains > 1 {
-	pkgs[pkg] = ours
-}
-
-@ The type checker goes on after an error, and what it has resolved by then is
-still good.
-@<Type-check the files of |pkg|, noting the names in |seen|@>=
-info := &types.Info{
-	Defs:   map[*ast.Ident]types.Object{},
-	Uses:   map[*ast.Ident]types.Object{},
-	Scopes: map[ast.Node]*types.Scope{},
-}
-conf := types.Config{
-	Importer:    imp,
-	FakeImportC: true,
-	Error:       note,
-}
-p, _ := conf.Check(pkg, fset, pkgs[pkg], info)
-@<Note each type declared at the package level of |p|@>
-@<Sort each name that |info| defines into |consts| or |others|@>
-@<Do the same for each name that a file uses from a dot import@>
-@<Note each qualified name |foo.Bar| that |info| resolves to an imported type or constant@>
-
-@ A package is returned even when it has errors.
-@<Note each type declared at the package level of |p|@>=
-for _, name := range p.Scope().Names() {
-	if _, ok := p.Scope().Lookup(name).(*types.TypeName); ok {
-		seen[name] = tkBuiltin
-	}
-}
-
-@ An identifier that defines no object comes with |nil|: the name of a package
-clause, and the |x| of a type switch \.{switch x := v.(type)}, whose variables
-are one per clause. The second is surely a variable; the first is the package's
-own name, which no constant should share. Both go into |others|, and so does a
-constant whose name has a lowercase letter, since it is set in italic like a
-variable. A name without cased letters, such as one in Hangul, is left in italic
-as |isUpperName| leaves it.
-@<Sort each name that |info| defines into |consts| or |others|@>=
-for id, obj := range info.Defs {
-	name := id.Name
-	upper := name == strings.ToUpper(name) && name != strings.ToLower(name)
-	if _, ok := obj.(*types.Const); ok && upper {
-		consts[name] = true
-	} else {
-		others[name] = true
-	}
-}
-
-@ A dot import declares the exported names of a package in the scope of the file,
-where otherwise only the names of the imported packages are. So a name that
-resolves to an object of that scope, and is not a package, came from a dot import.
-Only the names in use matter: \.{net/http} alone has hundreds more, which this web
-may give to something of its own. A constant counts whatever its letters, since it
-is an imported one.
-@<Do the same for each name that a file uses from a dot import@>=
-for _, f := range pkgs[pkg] {
-	ast.Inspect(f, func(n ast.Node) bool {
-		id, ok := n.(*ast.Ident)
-		if !ok {
-			return true
-		}
-		obj := info.Uses[id]
-		if obj == nil || info.Scopes[f].Lookup(id.Name) != obj {
-			return true
-		}
-		switch obj.(type) {
-		case *types.PkgName:
-		case *types.Const:
-			consts[id.Name] = true
-		case *types.TypeName:
-			seen[id.Name] = tkBuiltin
-			others[id.Name] = true
-		default:
-			others[id.Name] = true
-		}
-		return true
-	})
-}
-
-@ The constants are decided only when every pass is done, since another system,
-the external tests, or another directory may give a name to something else. A
-name that is a type somewhere is no constant's, and already has its class.
-@<Note each name in |consts| that is not in |others|@>=
-for name := range consts {
-	if !others[name] {
-		seen[name] = tkMacro
-	}
-}
-
-@ The qualifier is taken as written, |foo| in |foo.Bar|, since that is what
-|lookupFormat| sees in the woven code: a package imported under another name
-is known by that name.
-@<Note each qualified name |foo.Bar| that |info| resolves to an imported type or constant@>=
-for _, f := range pkgs[pkg] {
-	ast.Inspect(f, func(n ast.Node) bool {
-		sel, ok := n.(*ast.SelectorExpr)
-		if !ok {
-			return true
-		}
-		x, ok := sel.X.(*ast.Ident)
-		if !ok {
-			return true
-		}
-		if _, ok := info.Uses[x].(*types.PkgName); !ok {
-			return true
-		}
-		switch info.Uses[sel.Sel].(type) {
-		case *types.TypeName:
-			seen[x.Name+"."+sel.Sel.Name] = tkBuiltin
-		case *types.Const:
-			seen[x.Name+"."+sel.Sel.Name] = tkMacro
-		}
-		return true
-	})
-}
-
 @* The weave engine.
-The rest of this web is the engine that \.{gweave}'s front end drives: it turns a
+This chapter and those after it are the engine that \.{gweave}'s front end drives: it turns a
 parsed web into a \TEX/ document with pretty-printed \GO/ code (bold reserved words,
 italic identifiers), linked section references, and---assembled in the
 cross-reference part below---an index and a list of section names, the \GO/
@@ -4475,6 +4108,375 @@ func (wv *Weaver) crossRefNotes(name string, secNum int) string {
 		fmt.Fprintf(&b, "%s{%s}%%\n", macro, wv.secList(uses, nil))
 	}
 	return b.String()
+}
+
+@* Types and constants from the \GO/ type checker.
+Everything up to here works from the text of the web alone, and the text does not
+always tell a type or a constant from any other name.
+\.{gweave} sets in bold the types a web declares, and an \.{@@s foo.Bar int}
+asks for the same of a type declared elsewhere. In December 2026 I wove the five
+webs of mpresty, a server of mine, and found that the list of such directives
+they share had missed five types, |render.Options| among them, which is declared
+in a sibling web. Nobody
+can keep such a list by hand, but the \GO/ type checker knows exactly which names
+are types, since it has to. So \.{gweave} type-checks the
+package that \.{gtangle} has written beside the web, and sets in bold every
+qualified name |foo.Bar| that resolves to an imported type, and every type
+declared at the package level, even in a file the web does not hold.
+At first this took a flag, \.{-gotypes}, but I soon found myself giving it
+everywhere, so now it is the default, and \.{-gotypes=false} turns it off.
+
+Constants are the same story. Without the checker, a constant the web declares
+follows the rule of \.{cweave}, typewriter for a name in capitals and italic for
+the rest, and an imported one is italic unless an \.{@@d http.StatusOK} asks
+otherwise; in mpresty that took an \.{@@d} for each of them. With the checker, a
+qualified name |foo.Bar| that resolves to an imported constant is set
+in typewriter, like the predeclared |true| and |nil|, and so is a constant that
+comes from an \.{import . "net/http"} and is used without a qualifier.
+
+For a while every constant the package declares was set in typewriter too. But a
+|limit| or a |red| of my own is a name like any other in the program, and looks
+better in italic; if I want it otherwise, there is \.{@@d}. So the package's own
+constants keep to names without a lowercase letter, with or without the checker.
+What the checker adds is a constant declared in a file that the web does not hold,
+and a constant of one letter like |N|, which \.{cweave} would leave in italic: here
+it is known to be a constant, and known to be nothing else.
+
+There is one catch. \.{gweave} formats a name, not a place: a |const N = 3| in
+one function would set in typewriter every |N| of the web, the type parameters
+too. So a constant is left to the rule without the checker when the package also
+uses its name for something else---a variable, a field, a function, a type, a
+label, even in another scope. A qualified name has no such trouble, since
+|foo.Bar| is all the qualifier |foo| can mean.
+
+The names go in through |noteFormat|, after the directives and the detected
+declarations, so an explicit \.{@@f}, \.{@@s}, or \.{@@d} still wins. A
+qualified name is also left alone when its bare name already had a format before
+the checker was asked: an \.{@@f Bar x} means every |Bar|, and a |Bar| that is
+bold already needs nothing more. The bare names are looked up in a copy of the
+formats taken beforehand, since a type |Bar| that the checker itself finds in
+the package must not decide, by the order of a map, how |foo.Bar| comes out. A
+failure is only a warning; the type checker cannot be expected to make sense of
+a package whose \.{.go} is stale, and the web is still woven, with whatever
+names could be found.
+@<Format the types and constants that the \GO/ type checker finds@>=
+@<Find the directories |dirs| to check, and the web's |own| \GO/ files@>
+found, err := goCheckedNames(dirs, own)
+if err != nil {
+	fmt.Fprintln(os.Stderr, "gweave: warning: -gotypes:", err)
+}
+before := maps.Clone(wv.format)
+for name, kind := range found {
+	bare := name[strings.LastIndexByte(name, '.')+1:]
+	if _, ok := before[bare]; !ok {
+		wv.noteFormat(name, kind)
+	}
+}
+
+@ A web may also bring in others by \.{@@i}, as \.{gweb.gw} brings in the webs of
+\.{GWEB} only to print them together; it has no \GO/ beside it, but they do. So
+the checker looks beside every file that holds some of the web's code, and their
+names are put together as if they came from one package. It does not look beside
+a file of nothing but macros and directives, such as the limbo that the webs of a
+module share, which often sits in the directory of some other package. The webs of
+\.{GWEB} themselves used to share a file of \.{@@s} and \.{@@d} directives,
+\.{types.gw}, and this is what let me throw it away.
+
+The checker is also told, in |own|, which \GO/ files are the web's own, the
+default \.{.go} of each file that holds its code and the outputs of
+\.{@@(file@@>=}, for the sake of a directory that holds several programs.
+@<Find the directories |dirs| to check, and the web's |own| \GO/ files@>=
+var dirs []string
+own := map[string]bool{}
+for _, file := range append([]string{input}, w.CodeFiles()...) {
+	own[filepath.Clean(strings.TrimSuffix(file, filepath.Ext(file))+".go")] = true
+	dir := filepath.Dir(file)
+	if slices.Contains(dirs, dir) {
+		continue
+	}
+	dirs = append(dirs, dir)
+	for name := range wv.isFile {
+		own[filepath.Join(dir, name)] = true
+	}
+}
+
+@ |goCheckedNames| returns, for each name of a type or a constant found in the
+\GO/ files in |dirs|, the class to set it in: |tkBuiltin|, what \.{@@s name int}
+gives, or |tkMacro|, what \.{@@d name} gives. With them comes an error that is
+only for reporting: the names it could find come back even so. The type checker
+reports every error it meets, and |note| keeps the first one, counting the rest; an
+error seen again in another pass, as described below, is not counted twice. The
+paths in |own| are those of the files that the web itself tangles to.
+
+The files are parsed once, but type-checked once for each operating system they
+are written for. A file like \.{confine\_linux.go} is not built on a Mac, and
+its |unix.LandlockRulesetAttr| would never be found if only the host system were
+asked; so the host system, and every system named by a file name or a build
+constraint, gets a pass of its own. The architecture is always the host's.
+@<Ask the \GO/ type checker for the names of types and constants@>=
+func goCheckedNames(dirs []string, own map[string]bool) (map[string]tokKind, error) {
+	fset := gotoken.NewFileSet()
+	seen := map[string]tokKind{}
+	consts := map[string]bool{} // names the packages give to constants to be set in typewriter
+	others := map[string]bool{} // names they give to anything else
+	errs := map[string]bool{}
+	var firstErr error
+	note := func(err error) {
+		if !errs[err.Error()] {
+			errs[err.Error()] = true
+			if firstErr == nil {
+				firstErr = err
+			}
+		}
+	}
+	for _, dir := range dirs {
+		@<Parse the \GO/ files in |dir|, and gather the systems they are built for@>
+		for _, goos := range systems {
+			@<Type-check the packages in |dir| as built for |goos|@>
+		}
+	}
+	@<Note each name in |consts| that is not in |others|@>
+	if len(errs) > 1 {
+		firstErr = fmt.Errorf("%v (and %d more errors)", firstErr, len(errs)-1)
+	}
+	return seen, firstErr
+}
+
+@ A \GO/ file that does not parse means the tangled code is broken, and then
+there is nothing to ask the type checker about this directory. Nor is there if
+\.{gtangle} has written no \GO/ here, but that is no error: a web may be woven
+without ever being tangled, as \.{gweb.gw} is.
+@<Parse the \GO/ files in |dir|, and gather the systems they are built for@>=
+paths, err := filepath.Glob(filepath.Join(dir, "*.go"))
+if err != nil {
+	note(err)
+}
+var files []*ast.File
+sys := map[string]bool{build.Default.GOOS: true}
+for _, p := range paths {
+	f, err := parser.ParseFile(fset, p, nil, parser.ParseComments)
+	if err != nil {
+		note(err)
+		files = nil
+		break
+	}
+	files = append(files, f)
+	@<Add to |sys| each system that |p| or its build constraints name@>
+}
+systems := make([]string, 0, len(sys))
+for s := range sys {
+	systems = append(systems, s)
+}
+sort.Strings(systems)
+
+@ I do not evaluate the constraints, which would tell me only whether a file is
+built for one given system; I just pick out the words that name a system. A
+\.{//go:build !windows} then costs a pass for Windows, where the file is not
+built at all, but no file is ever left out of the passes that would build it.
+The same goes for a file named \.{linux.go}, which \GO/ builds everywhere. The
+list of systems is |knownOS| in the standard package \.{go/build}, which does
+not export it.
+@<Add to |sys| each system that |p| or its build constraints name@>=
+words := filepath.Base(p)
+for _, cg := range f.Comments {
+	if cg.Pos() > f.Package {
+		break // build constraints stand before the package clause
+	}
+	for _, c := range cg.List {
+		if constraint.IsGoBuild(c.Text) || constraint.IsPlusBuild(c.Text) {
+			words += " " + c.Text
+		}
+	}
+}
+for _, w := range strings.FieldsFunc(words, func(r rune) bool {
+	return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+}) {
+	if knownOS[w] {
+		sys[w] = true
+	}
+}
+
+@ @<Ask the \GO/ type checker for the names of types and constants@>=
+var knownOS = map[string]bool{
+	"aix": true, "android": true, "darwin": true, "dragonfly": true,
+	"freebsd": true, "hurd": true, "illumos": true, "ios": true, "js": true,
+	"linux": true, "nacl": true, "netbsd": true, "openbsd": true, "plan9": true,
+	"solaris": true, "wasip1": true, "windows": true, "zos": true,
+}
+
+@ The source importer of \.{go/importer} reads the imported packages from their
+\GO/ source, so it needs no compiled export data and works for any system; but
+it always builds for |build.Default|, the context of the host. So for each pass
+I set that variable's system, and put it back afterwards. This is no way to
+treat a global in a library, but \.{gweave} is a command, and does nothing else
+meanwhile. The context's directory is set too: the importer finds a package of
+a module by running \.{go list} there, and from anywhere else, such as the
+directory \.{gweave} was started in, the module would not be found. Cgo is
+turned off, so that a package like \.{net} comes in its pure \GO/ form and no
+\CEE/ compiler is needed, and the package's own |import "C"|, if any, is faked.
+
+The files that this system builds are grouped by their package clause: the
+package and its in-package tests are one package, and the external tests of a
+\.{foo\_test} are another, which imports the first from its source on disk.
+@<Type-check the packages in |dir| as built for |goos|@>=
+saved := build.Default
+build.Default.GOOS = goos
+build.Default.Dir = dir
+build.Default.CgoEnabled = false
+imp := importer.ForCompiler(fset, "source", nil)
+pkgs := map[string][]*ast.File{}
+var order []string // package names in the order first met, for a steady first error
+for i, f := range files {
+	if ok, err := build.Default.MatchFile(dir, filepath.Base(paths[i])); err != nil || !ok {
+		continue
+	}
+	if pkgs[f.Name.Name] == nil {
+		order = append(order, f.Name.Name)
+	}
+	pkgs[f.Name.Name] = append(pkgs[f.Name.Name], f)
+}
+for _, pkg := range order {
+	@<If |pkg| is several programs, keep only the web's own files@>
+	@<Type-check the files of |pkg|, noting the names in |seen|@>
+}
+build.Default = saved
+
+@ The examples of \.{GWEB} live in one directory, each a program of its own with
+its own |main|, and people keep their small programs like that, running them one
+at a time with \.{go run wc.go}. Such a directory is no package. Checked as one, it
+would fail with |main| redeclared, and worse, a type or constant of one program
+would set its class in all the others. So when more than one file declares the
+function |main|, only the files that this web tangles to are checked. The name of
+a file comes from |fset.File|, since |fset.Position| would follow the
+\.{//line} directives back to the web.
+@<If |pkg| is several programs, keep only the web's own files@>=
+var mains int
+var ours []*ast.File
+for _, f := range pkgs[pkg] {
+	if own[fset.File(f.Package).Name()] {
+		ours = append(ours, f)
+	}
+	for _, d := range f.Decls {
+		if fn, ok := d.(*ast.FuncDecl); ok && fn.Recv == nil && fn.Name.Name == "main" {
+			mains++
+		}
+	}
+}
+if pkg == "main" && mains > 1 {
+	pkgs[pkg] = ours
+}
+
+@ The type checker goes on after an error, and what it has resolved by then is
+still good.
+@<Type-check the files of |pkg|, noting the names in |seen|@>=
+info := &types.Info{
+	Defs:   map[*ast.Ident]types.Object{},
+	Uses:   map[*ast.Ident]types.Object{},
+	Scopes: map[ast.Node]*types.Scope{},
+}
+conf := types.Config{
+	Importer:    imp,
+	FakeImportC: true,
+	Error:       note,
+}
+p, _ := conf.Check(pkg, fset, pkgs[pkg], info)
+@<Note each type declared at the package level of |p|@>
+@<Sort each name that |info| defines into |consts| or |others|@>
+@<Do the same for each name that a file uses from a dot import@>
+@<Note each qualified name |foo.Bar| that |info| resolves to an imported type or constant@>
+
+@ A package is returned even when it has errors.
+@<Note each type declared at the package level of |p|@>=
+for _, name := range p.Scope().Names() {
+	if _, ok := p.Scope().Lookup(name).(*types.TypeName); ok {
+		seen[name] = tkBuiltin
+	}
+}
+
+@ An identifier that defines no object comes with |nil|: the name of a package
+clause, and the |x| of a type switch \.{switch x := v.(type)}, whose variables
+are one per clause. The second is surely a variable; the first is the package's
+own name, which no constant should share. Both go into |others|, and so does a
+constant whose name has a lowercase letter, since it is set in italic like a
+variable. A name without cased letters, such as one in Hangul, is left in italic
+as |isUpperName| leaves it.
+@<Sort each name that |info| defines into |consts| or |others|@>=
+for id, obj := range info.Defs {
+	name := id.Name
+	upper := name == strings.ToUpper(name) && name != strings.ToLower(name)
+	if _, ok := obj.(*types.Const); ok && upper {
+		consts[name] = true
+	} else {
+		others[name] = true
+	}
+}
+
+@ A dot import declares the exported names of a package in the scope of the file,
+where otherwise only the names of the imported packages are. So a name that
+resolves to an object of that scope, and is not a package, came from a dot import.
+Only the names in use matter: \.{net/http} alone has hundreds more, which this web
+may give to something of its own. A constant counts whatever its letters, since it
+is an imported one.
+@<Do the same for each name that a file uses from a dot import@>=
+for _, f := range pkgs[pkg] {
+	ast.Inspect(f, func(n ast.Node) bool {
+		id, ok := n.(*ast.Ident)
+		if !ok {
+			return true
+		}
+		obj := info.Uses[id]
+		if obj == nil || info.Scopes[f].Lookup(id.Name) != obj {
+			return true
+		}
+		switch obj.(type) {
+		case *types.PkgName:
+		case *types.Const:
+			consts[id.Name] = true
+		case *types.TypeName:
+			seen[id.Name] = tkBuiltin
+			others[id.Name] = true
+		default:
+			others[id.Name] = true
+		}
+		return true
+	})
+}
+
+@ The constants are decided only when every pass is done, since another system,
+the external tests, or another directory may give a name to something else. A
+name that is a type somewhere is no constant's, and already has its class.
+@<Note each name in |consts| that is not in |others|@>=
+for name := range consts {
+	if !others[name] {
+		seen[name] = tkMacro
+	}
+}
+
+@ The qualifier is taken as written, |foo| in |foo.Bar|, since that is what
+|lookupFormat| sees in the woven code: a package imported under another name
+is known by that name.
+@<Note each qualified name |foo.Bar| that |info| resolves to an imported type or constant@>=
+for _, f := range pkgs[pkg] {
+	ast.Inspect(f, func(n ast.Node) bool {
+		sel, ok := n.(*ast.SelectorExpr)
+		if !ok {
+			return true
+		}
+		x, ok := sel.X.(*ast.Ident)
+		if !ok {
+			return true
+		}
+		if _, ok := info.Uses[x].(*types.PkgName); !ok {
+			return true
+		}
+		switch info.Uses[sel.Sel].(type) {
+		case *types.TypeName:
+			seen[x.Name+"."+sel.Sel.Name] = tkBuiltin
+		case *types.Const:
+			seen[x.Name+"."+sel.Sel.Name] = tkMacro
+		}
+		return true
+	})
 }
 
 @* Tests.
