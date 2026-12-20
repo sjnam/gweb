@@ -28,7 +28,7 @@ type Section struct {
 	Tex      string // commentary, raw \TEX/ with in-text \.{@}-codes still embedded
 	Formats  []Format
 	HasCode  bool   // |true| if the section contributes code
-	Name     string // named-section name, or \.{""} for an unnamed @c section
+	Name     string // named-section name, or \.{""} for an unnamed \.{@c} section
 	IsFile   bool   // |true| if the name is an output file (\.{@(file@>=})
 	Code     string // raw code text with in-code \.{@}-codes still embedded
 	CodeLine int    // 1-based combined-source line where |Code| begins (0 if none)
@@ -394,7 +394,7 @@ type ctrl struct {
 	kind    ctrlKind
 	pos     int    // index of the leading `\.{@}'
 	end     int    // index just past the control token
-	depth   int    // for |cSection|: -1 unstarred (or \.{@**} top level), else starred depth
+	depth   int    // for |cSection|: $-1$ unstarred (or \.{@**} top level), else starred depth
 	starred bool   // for |cSection| (distinguishes \.{@**} from an unstarred section)
 	name    string // for |cNamed|
 	isFile  bool   // for |cNamed| (\.{@(} vs \.{@<})

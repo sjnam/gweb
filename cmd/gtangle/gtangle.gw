@@ -163,7 +163,7 @@ type Output struct {
 @ A |Tangler| holds the resolved code of a web, classified by destination: the
 refinements (|defs|), the \.{@@(file@@>=} outputs, and the unnamed program text
 (|main|). Each destination keeps a list of |codePiece|s rather than one joined
-string, so every piece remembers the \.{.gw} line it began on -- the anchor for
+string, so every piece remembers the \.{.gw} line it began on---the anchor for
 the \.{//line} directives. As in \.{CWEB}'s \.{ctangle}, those directives are always
 emitted (there is no switch to suppress them), so the \GO/ compiler, \.{go vet},
 and panic traces report positions in the literate \.{.gw} source rather than in
@@ -185,8 +185,8 @@ type codePiece struct {
 }
 
 @ |New| classifies every code section into the unnamed program, an output file,
-or a named refinement, appending each section's code -- with the source line it
-began on -- to the pieces for that destination.
+or a named refinement, appending each section's code---with the source line it
+began on---to the pieces for that destination.
 @<Classify a web's code sections@>=
 func New(w *common.Web) *Tangler {
 	t := &Tangler{
@@ -257,9 +257,9 @@ func nonEmpty(pieces []codePiece) bool {
 	return false
 }
 
-@ |renderOutput| expands one destination's pieces and runs |gofmt| on the
+@ |renderOutput| expands one destination's pieces and runs \.{gofmt} on the
 result. A genuine web error (an undefined or circular reference) is fatal; a
-\.{gofmt} failure is not -- the unformatted \GO/ is kept and reported via
+\.{gofmt} failure is not---the unformatted \GO/ is kept and reported via
 |Output.Warning|.
 
 \.{gofmt} runs {\it twice}, on either side of |thinLineMarks|. The first pass
@@ -267,7 +267,7 @@ does the formatting proper, on text where every line carries a mark, so it may
 reflow as it likes without loosening the map. But a mark is a comment, and a
 comment standing between two struct fields breaks the column block \.{gofmt}
 aligns fields in; with a mark on every line, no field ever gets aligned. Thinning
-removes those comments and so changes what \.{gofmt} itself would write --- the
+removes those comments and so changes what \.{gofmt} itself would write---the
 thinned text is no longer \.{gofmt}'s own output, and \.{gofmt -l} would report
 it. The second pass settles that: what we write is what \.{gofmt} writes.
 @<Render and gofmt one output@>=
@@ -885,7 +885,7 @@ var _ = @@<a@@>
 	}
 }
 
-@ A name containing a |...| code span still resolves for tangling. The reference
+@ A name containing a \.{\|...\|} code span still resolves for tangling. The reference
 stands inside its line, so the value is expanded there, between two inline
 \.{/*line*/} marks.
 @(gtangle_test.go@>=
@@ -1076,8 +1076,8 @@ func TestTangleIgnoresLayoutCodes(t *testing.T) {
 	}
 }
 
-@ An unknown \.{@@x} must drop exactly its two characters, not corrupt the rest
----a guard against a former double-skip bug.
+@ An unknown \.{@@x} must drop exactly its two characters, not corrupt the rest---%
+a guard against a former double-skip bug.
 @(gtangle_test.go@>=
 func TestTangleDropsUnknownCode(t *testing.T) {
 	const src = "@@ x\n@@c\npackage main\n\nvar a@@?bc = 1\n"

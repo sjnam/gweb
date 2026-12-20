@@ -51,8 +51,8 @@ type Format struct {
 	Macro    bool // \.{@@d}: typeset Original in \.{typewriter} (a \.{CWEB}-style macro)
 }
 
-@ A |Section| is one numbered section of the web. Its three optional parts --
-commentary, definitions, and code -- are stored as raw text with the in-text
+@ A |Section| is one numbered section of the web. Its three optional parts---%
+commentary, definitions, and code---are stored as raw text with the in-text
 and in-code \.{@@}-codes still embedded; the consumers interpret them later.
 @<Records shared across the web@>=
 type Section struct {
@@ -64,7 +64,7 @@ type Section struct {
 	Tex     string // commentary, raw \TEX/ with in-text \.{@@}-codes still embedded
 	Formats []Format
 	HasCode bool   // |true| if the section contributes code
-	Name    string // named-section name, or \.{""} for an unnamed @@c section
+	Name    string // named-section name, or \.{""} for an unnamed \.{@@c} section
 	IsFile  bool   // |true| if the name is an output file (\.{@@(file@@>=})
 	Code    string // raw code text with in-code \.{@@}-codes still embedded
 	CodeLine int   // 1-based combined-source line where |Code| begins (0 if none)
@@ -499,8 +499,8 @@ it into sections, and parse the definition-part directives.
 @<Scan for malformed control codes@>
 @<Parse the definition-part directives@>
 
-@ A |ctrl| value describes the next structural control code -- a section break, a
-code part, a named definition, or a definition-part directive -- together with
+@ A |ctrl| value describes the next structural control code---a section break, a
+code part, a named definition, or a definition-part directive---together with
 the byte range it occupies.
 @<Structural-control descriptors@>=
 type ctrlKind int
@@ -518,7 +518,7 @@ type ctrl struct {
 	kind    ctrlKind
 	pos     int    // index of the leading `\.{@@}'
 	end     int    // index just past the control token
-	depth   int    // for |cSection|: -1 unstarred (or \.{@@**} top level), else starred depth
+	depth   int    // for |cSection|: $-1$ unstarred (or \.{@@**} top level), else starred depth
 	starred bool   // for |cSection| (distinguishes \.{@@**} from an unstarred section)
 	name    string // for |cNamed|
 	isFile  bool   // for |cNamed| (\.{@@(} vs \.{@@<})
@@ -779,7 +779,7 @@ func titleEnd(s string) int {
 	return -1
 }
 
-@ |scanDiagnostics| walks the source looking for malformed control codes --
+@ |scanDiagnostics| walks the source looking for malformed control codes---%
 currently argument-terminated codes missing their closing \.{@@>}.
 @<Scan for malformed control codes@>=
 func (w *Web) scanDiagnostics(src string) []string {
@@ -1098,7 +1098,7 @@ default:
 	i += 2 // unknown \.{@@x}: drop it rather than corrupt the output
 
 @* Change files.
-A change file (\.{CWEB}'s .{.ch} mechanism) patches the master source without
+A change file (\.{CWEB}'s \.{.ch} mechanism) patches the master source without
 editing it. It is a sequence of changes, each finding a block of lines in the
 master and substituting a replacement block.
 
@@ -1359,8 +1359,8 @@ func TestParseStructure(t *testing.T) {
 	}
 }
 
-@ \.{@@**} is the top-level group (depth -1), printed bold in the contents, as
- \.{CWEB} does; \.{@@*} stays depth 0 and @@*n stays depth n.
+@ \.{@@**} is the top-level group (depth $-1$), printed bold in the contents, as
+\.{CWEB} does; \.{@@*} stays depth 0 and \.{@@*n} stays depth $n$.
 @(common_test.go@>=
 func TestDoubleStarDepth(t *testing.T) {
 	w := ParseString("@@** Top.\n@@c\npackage main\n@@* Ordinary.\n@@ x\n@@*2 Deep.\n@@ y\n")
@@ -1391,7 +1391,7 @@ func TestResolveAbbrev(t *testing.T) {
 
 @ @(common_test.go@>=
 func TestCodePragmaP(t *testing.T) {
-	// \.{@@p} is a synonym for @@c (\.{CWEB} compatibility).
+	// \.{@@p} is a synonym for \.{@@c} (\.{CWEB} compatibility).
 	w := ParseString("@@ x\n@@p\npackage main\n")
 	if len(w.Sections) != 1 || !w.Sections[0].HasCode {
 		t.Fatalf("@@p should begin a code section, got %+v", w.Sections)
@@ -1695,7 +1695,7 @@ func TestCodeFiles(t *testing.T) {
 }
 
 @ The full name may appear only at a reference, with the definition
-abbreviated -- and vice versa. Neither should warn.
+abbreviated---and vice versa. Neither should warn.
 @(common_test.go@>=
 func TestResolveAbbrevEitherSide(t *testing.T) {
 	srcs := []string{

@@ -503,8 +503,8 @@ for _, f := range pkgs[pkg] {
 @* The weave engine.
 The rest of this web is the engine that \.{gweave}'s front end drives: it turns a
 parsed web into a \TEX/ document with pretty-printed \GO/ code (bold reserved words,
-italic identifiers), linked section references, and -- assembled in the
-cross-reference part below -- an index and a list of section names, the \GO/
+italic identifiers), linked section references, and---assembled in the
+cross-reference part below---an index and a list of section names, the \GO/
 analogue of \.{CWEB}'s \.{cweave}. It is part of the command's \.{main} package,
 tangled together with the front end into the single file \.{gweave.go}.
 @c
@@ -653,10 +653,10 @@ for _, s := range w.Sections {
 winning: the display class of identifier |a| in \.{@@f a b} is the class |b|
 would be typeset in, while \.{@@d} asks for typewriter. One right-hand side is
 magic: \.{@@f a TeX} does not borrow a class but asks that |a| be set as a custom
-control sequence |\a| of your own devising, exactly as \.{cweave} does---so
+control sequence \.{\\a} of your own devising, exactly as \.{cweave} does---so
 after \.{\\def\\x\#1\{x\_\{\#1\}\}} the directive \.{@@f x1 TeX} makes the code
-identifier |x1| come out as $x_1$. Finally, as in cweave, a name declared with
-\.{\|type\|} is set bold like the predeclared types; an explicit \.{@@f}/\.{@@s}
+identifier |x1| come out as $x_1$. Finally, as in \.{cweave}, a name declared with
+|type| is set bold like the predeclared types; an explicit \.{@@f}/\.{@@s}
 above still wins. A constant whose name has no lowercase letter, like |TRAP|, is
 set in typewriter, as \.{cweave} sets such a name; any other constant is an
 ordinary italic identifier, whether or not it is declared with |iota|, and
@@ -681,7 +681,7 @@ for _, s := range w.Sections {
 wv.detectDecls("type", tkBuiltin)
 wv.detectUpperConsts()
 
-@ \.{cweave} sets names declared with \.{\|type\|} in bold, like the predeclared
+@ \.{cweave} sets names declared with |type| in bold, like the predeclared
 types, and \.{GWEB} does the same. |detectDecls| scans the code for declarations
 introduced by |keyword|---both \.{keyword NAME ...} and the block form
 \.{keyword (...)}---and records each declared name with |kind|. This is a
@@ -710,8 +710,8 @@ func (wv *Weaver) noteFormat(name string, kind tokKind) {
 
 @ \.{cweave} sets an identifier with no lowercase letter---\.{TRAP}, \.{MAX\_N}---in
 typewriter, the style of a macro; one of a single character it leaves in italic
-all the same. That is a \CEE/ naming convention: such names are the |#define|d and
-|enum| constants. \.{GWEB} applies the rule to constants alone, since a \GO/ name
+all the same. That is a \CEE/ naming convention: such names are the \.{\#define}d and
+\KW{enum} constants. \.{GWEB} applies the rule to constants alone, since a \GO/ name
 in capitals is as likely an exported variable or type, which should keep its class.
 |detectUpperConsts| looks at every name a |const| declaration introduces---one-line,
 listed, grouped, |;|-separated, |iota| or not, anywhere in the program---and
@@ -754,13 +754,13 @@ func isUpperName(name string) bool {
 of every section---a scan independent of the rendering pass---and hands |visit|
 one token list per section. A control code splits a code part into several
 atoms, and a declaration must be seen whole across them: in
-\.{type @@!eight\_bits = int32} the |@@!| leaves |type| in one atom and the name
+\.{type @@!eight\_bits = int32} the \.{@@!} leaves |type| in one atom and the name
 in the next, so a scan atom by atom would never pair them, and the type would
 stay italic. So the \GO/ text of all the atoms is lexed into one list. An atom
 that sets nothing in the code---\.{@@!}, an index entry, a layout hint, a
 paste---is passed over; one that stands for material of its own---a section
 reference, a \.{@@t} box, verbatim output---leaves a |tkString| in its place,
-a token no declaration takes for a name, so |type @@<Name@@>| declares nothing.
+a token no declaration takes for a name, so \.{type @@<Name@@>} declares nothing.
 With the tokens goes the keyword of the declaration group the section is
 spliced into, if it is one, or |""|.
 @<Detect type declarations@>=
@@ -940,7 +940,7 @@ overrides for identifiers, keywords, and builtins. A directive may be {\it
 qualified\/}: \.{@@s foo.Bar int} sets only the |Bar| written as |foo.Bar|, while
 the unqualified \.{@@s Bar int} sets every |Bar|. |lookupFormat| therefore tries
 the qualified key |qual.name| first (|qual| is the identifier just before the
-|.|, supplied by the caller) and falls back to the bare name.
+\.{.}, supplied by the caller) and falls back to the bare name.
 @<The effective token class@>=
 func (wv *Weaver) effKind(t token, qual string) tokKind {
 	switch t.kind {
@@ -979,7 +979,7 @@ operators different signs, so we must tell them apart too. The spacing has alrea
 done so: |classify| calls the complement a |catUnary|, and |complemented| has only
 to hand that verdict on to |renderToken|.
 
-A caret that stands alone in a |...| is the exception. Nothing precedes it, so
+A caret that stands alone in a \.{\|...\|} is the exception. Nothing precedes it, so
 |classify| takes it for a sign; but nothing follows it either, and prose that names
 the operator all by itself means exclusive-or, as it always has.
 @<The effective token class@>=
@@ -1003,7 +1003,7 @@ func (wv *Weaver) lookupFormat(name, qual string) (tokKind, bool) {
 }
 
 @ |qualifierOf| gives the qualifier of the token now being typeset: the text of
-the significant token two back, when the one immediately before it is a |.|---%
+the significant token two back, when the one immediately before it is a \.{.}---%
 so in |foo.Bar| the |Bar| sees |foo|. Anything else (|x[i].Bar|, a bare name)
 yields no qualifier.
 @<The effective token class@>=
@@ -1068,7 +1068,7 @@ for _, sec := range wv.w.Sections {
 }
 
 @ |writeSection| emits one section: its headline (starred or numbered), its
-commentary, and -- if present -- its code part bracketed by \.{\\B...\\E}, with
+commentary, and---if present---its code part bracketed by \.{\\B...\\E}, with
 the definition headline and cross-reference notes for a named section. The
 closing \.{\\fi} matches the \.{\\ifon} that \.{\\M}/\.{\\N} leave open: with
 \.{\\let\\maybe=\\iffalse} in a change file it lets \TEX/ skip the whole body of a
@@ -1083,15 +1083,15 @@ func (wv *Weaver) writeSection(bw *bufio.Writer, sec *common.Section) {
 	bw.WriteString("\n\\fi\n") // close the on-conditional the section headline opens
 }
 
-@ A starred section's title is free \TEX/ (it may contain \. typewriter and other
+@ A starred section's title is free \TEX/ (it may contain \.{\\.} typewriter and other
 control sequences), so it goes through |processTex| rather than being escaped
 like a refinement name; its commentary is whatever follows the title's
 terminating period (matching the |common| package's title rule, so a period
-inside \. does not split early). A plain section just emits its number and its
+inside \.{\\.} does not split early). A plain section just emits its number and its
 commentary.
 @<Write the section headline and commentary@>=
 // A change file marks a section: \.{cweave} prints a star just after its number.
-// gweave opens such a section with \.{\\Ms}/\.{\\Ns} rather than \.{\\M}/\.{\\N};
+// \.{gweave} opens such a section with \.{\\Ms}/\.{\\Ns} rather than \.{\\M}/\.{\\N};
 // the number stays bare, and \.{gwebmac} adds the star to the printed form alone.
 mac := "M"
 if sec.Starred {
@@ -1117,7 +1117,7 @@ if sec.Starred {
 }
 
 @ The code part is bracketed by \.{\\B}$\,\ldots\,$\.{\\E}. A code-only section
-(no commentary) runs in on the section-number line, as cweave does: an unnamed
+(no commentary) runs in on the section-number line, as \.{cweave} does: an unnamed
 section's first code line uses \.{\\Br} (no break). A named section emits its
 definition headline first, and its cross-reference notes after the code.
 @<Write the section's code part@>=
@@ -1176,7 +1176,7 @@ func (wv *Weaver) renderCode(secNum int, code string, runin bool) string {
 	var in indenter
 	indent := 0
 	atLineStart := true
-	pendingGap := gTight  // width of the space owed before the next token (gTight = none)
+	pendingGap := gTight  // width of the space owed before the next token (|gTight| means none)
 	forceDef := false     // set by \.{@@!} to force the next identifier to index as a def
 	haveContent := false  // at least one code line has been emitted
 	blankPending := false // a blank source line is waiting to become a \.{\\BK} gap
@@ -1257,7 +1257,7 @@ emit := func(s string) {
 }
 
 @ |gapMacro| names the breakable code space a grammar gap calls for. A code part
-and an inline |...| fragment share it, so a token pair is spaced the same whether
+and an inline \.{\|...\|} fragment share it, so a token pair is spaced the same whether
 it stands in the program or is quoted in the prose.
 @<Space code tokens by grammar@>=
 func gapMacro(g int) string {
@@ -1267,9 +1267,9 @@ func gapMacro(g int) string {
 	case gWord:
 		return "\\W " // a word space, as between a name and its type
 	case gRel:
-		return "\\rel " // a relation or assignment, cweave's thick space
+		return "\\rel " // a relation or assignment, \.{cweave}'s thick space
 	case gPunct:
-		return "\\punct " // after a comma, cweave's thin space
+		return "\\punct " // after a comma, \.{cweave}'s thin space
 	}
 	return "\\GS " // the ordinary breakable code space
 }
@@ -1349,13 +1349,13 @@ case common.ATeX:
 	if wasLineStart { // a box alone on its line still needs an indent
 		indent = in.beginGeneric()
 	}
-	emit("\\hbox{" + a.Text + "}") // \.{@@t}: a \TEX/ box set amid the code, as in cweave
+	emit("\\hbox{" + a.Text + "}") // \.{@@t}: a \TEX/ box set amid the code, as in \.{cweave}
 	atLineStart = wasLineStart     // stay transparent: the first real token drives the line's indent and takes no leading gap
 case common.AIndex:
 	wv.xr.addManualIndex(a.Index, a.Text, secNum)
 case common.APaste:
 	pendingGap = gTight // join: no space before the next token
-	manualGap = true    // ...and let no grammar space creep back in
+	manualGap = true    // \dots and let no grammar space creep back in
 case common.ALayout:
 	switch a.Index {
 	case ',': // an explicit thin space, added on top of the grammar's own
@@ -1372,7 +1372,7 @@ case common.ALayout:
 		atLineStart = false
 	}
 case common.AIndexDef:
-	forceDef = true // @@!: the next identifier is a definition
+	forceDef = true // \.{@@!}: the next identifier is a definition
 }
 
 @ A section reference is not a \GO/ token, yet it stands in the code where an
@@ -1481,12 +1481,12 @@ the ordinary \.{\\GS}. Only a comment that opens its own line takes no \.{\\CS};
 there the indent already stands in for it.
 
 A field tag is the other exception. Its gap from the type---|name Type `tag`|---is
-neither grammar nor cweave's to fix (a tag has no \CEE/ analog), so we set it with
+neither grammar nor \.{cweave}'s to fix (a tag has no \CEE/ analog), so we set it with
 \.{\\tagkern}, a macro the user can \.{\\let} or \.{\\def} at will (it defaults to
 the ordinary word space \.{\\W}), just as \.{\\commentkern} tunes the \.{//} marker.
 @<Emit the token@>=
 if t.kind == tkComment {
-	if !atLineStart { // a trailing comment is always set off from the code, as cweave does
+	if !atLineStart { // a trailing comment is always set off from the code, as \.{cweave} does
 		flushRun()
 		line.WriteString("\\CS ")
 	}
@@ -1497,7 +1497,7 @@ if t.kind == tkComment {
 	if tok.kind == tkStructTag && !atLineStart {
 		flushRun()
 		line.WriteString("\\tagkern ") // the type-to-tag gap, the user's to set
-		pendingGap = gTight            // \tagkern is the whole gap; hold back the grammar's
+		pendingGap = gTight            // \.{\\tagkern} is the whole gap; hold back the grammar's
 	}
 	emit(renderToken(tok))
 }
@@ -1528,7 +1528,7 @@ a bottom-up grammar of some forty categories and a hundred productions, each
 production emitting the spacing for the structure it recognizes; a category here is
 one of those scrap categories, named in the comments beside |spaceCat|. The
 difference is that \.{gofmt} has already normalized the layout before \.{gweave} sees
-it, so where \.{cweave} must {\it parse\/} C to know a scrap's category, \.{gweave}
+it, so where \.{cweave} must {\it parse\/} \CEE/ to know a scrap's category, \.{gweave}
 merely {\it classifies\/} an already-tidy token---no grammar, no precedence table.
 Like \.{cweave}, \.{gweave} sets a comma, an arithmetic operator, and a relation
 with three different widths---\.{cweave}'s thin, medium, and thick math muskips. The
@@ -1560,11 +1560,11 @@ a token leaves after it'' for whatever follows an open bracket or a unary sign.
 
 @ Six gap grades, in non-decreasing width. |gTight| (no space, as before a call's
 parenthesis, \.{cweave}'s tight |f(x)|); then \.{cweave}'s three math muskips, each
-a breakable chunk boundary: |gPunct| (a \.{\\punct}, the thinmuskip after a comma),
+a breakable chunk boundary: |gPunct| (a \.{\\punct}, the \.{\\thinmuskip} after a comma),
 |gWide| (a
-\.{\\GS}, the medmuskip around an arithmetic operator), |gRel| (a \.{\\rel}, the
-thickmuskip around a relation or assignment); |gWord| (a \.{\\W} between two
-words---cweave's text interword space, as in \.{int foo}); and |gBlock| (a \.{\\BS}
+\.{\\GS}, the \.{\\medmuskip} around an arithmetic operator), |gRel| (a \.{\\rel}, the
+\.{\\thickmuskip} around a relation or assignment); |gWord| (a \.{\\W} between two
+words---\.{cweave}'s text interword space, as in \.{int foo}); and |gBlock| (a \.{\\BS}
 of that same interword width, marking a statement block's braces off from the
 block's head and body, and a \.{for} or \.{if} header's semicolon off from the next
 clause---the space \.{cweave} leaves before an inline brace and after \.{if} or
@@ -1587,13 +1587,13 @@ context-dependent ambiguities are resolved, once---a statement block's brace fro
 composite literal's, a call's parenthesis from a grouping one, a pointer star from
 a product---so that the gap table that follows is a pure function of two
 categories. Each category corresponds to a \.{cweave} scrap category, noted in the
-comment; the difference is that \.{gofmt} has already fixed the layout, so |gweave|
+comment; the difference is that \.{gofmt} has already fixed the layout, so \.{gweave}
 classifies a token where \.{cweave} must parse to reach the same scrap.
 @<Space code tokens by grammar@>=
 type spaceCat int
 
 const (
-	catExpr       spaceCat = iota // an operand: identifier, number, string, builtin, macro (cweave |exp|)
+	catExpr       spaceCat = iota // an operand: identifier, number, string, builtin, macro (\.{cweave} |exp|)
 	catClose                      // \.) a literal's brace, \.{\char123\char125} \.{++} \.{--}: an operand end (|exp|)
 	catCloseBracket               // \.] : an operand end that a following \.{[]} clings to, as \.{[3][]int} (|rpar|)
 	catBlockClose                 // a statement block's closing brace (|rbrace|)
@@ -1617,8 +1617,8 @@ const (
 	catPtrStar                    // a pointer \.* crammed against an array type (|ubinop|)
 	catSpacedPtr                  // a pointer \.* with a blank before it, \.{p *int} (|ubinop|)
 	catBinop                      // an arithmetic, bitwise, or logical binary operator, or a product \.* (|binop|)
-	catRel                        // an operator cweave sets thick: a relation, an assignment, \.{\char124}, \.{<<}, \.{>>}
-	catOrdOp                      // \./ : the one binary operator cweave sets tight, as an ordinary atom
+	catRel                        // an operator \.{cweave} sets thick: a relation, an assignment, \.{\char124}, \.{<<}, \.{>>}
+	catOrdOp                      // \./ : the one binary operator \.{cweave} sets tight, as an ordinary atom
 	catFunc                       // the keyword |func|
 	catMap                        // the keyword |map|
 	catStmtKw                     // a block-heading statement keyword: |if|, |for|, |switch|, |select|
@@ -1752,10 +1752,10 @@ if cur.text == "*" && isOperandEnd(pk, pt) {
 	}
 }
 if isRelOp(cur.text) {
-	return catRel // cweave's thick relation space: comparisons, assignments, \.{\char124}, shifts
+	return catRel // \.{cweave}'s thick relation space: comparisons, assignments, \.{\char124}, shifts
 }
 if cur.text == "/" {
-	return catOrdOp // cweave sets division tight, an ordinary atom
+	return catOrdOp // \.{cweave} sets division tight, an ordinary atom
 }
 return catBinop
 
@@ -1801,7 +1801,7 @@ case catBlockClose:
 case catRecvParen, catBinop:
 	return gWide
 case catRel:
-	return gRel // a relation or assignment gets cweave's wider thick space
+	return gRel // a relation or assignment gets \.{cweave}'s wider thick space
 case catArrayType, catSpacedPtr:
 	if left == catExpr || left == catClose || left == catEmptyParen {
 		return gWord // a name or a func result and its array/pointer type: |x [3]int|, |func() [3]int|
@@ -1833,7 +1833,7 @@ func gapBeforeLone(left spaceCat) int {
 @ |gapBeforeLit| gives the gap before a composite literal's \.\{. Usually none: the
 brace belongs to the type it follows, and \.{P\char123 4, 5\char125} or
 \.{[\,]int\char123 \char125} must read as one thing. But a literal's braces can also
-open an {\it element\/} of an enclosing literal, where the type is elided --- and
+open an {\it element\/} of an enclosing literal, where the type is elided---and
 there the brace is just another element, so it takes whatever gap its neighbor
 leaves, exactly as a name in the same slot would: \.{\char123 1, 2\char125, \char123
 3, 4\char125} spaces like \.{a, b}, and a keyed \.{23: \char123 2, 3\char125} like
@@ -1865,9 +1865,9 @@ func gapAfterCat(left spaceCat) int {
 	case catStmtKw:
 		return gBlock
 	case catComma:
-		return gPunct // a comma leaves cweave's narrow thin space
+		return gPunct // a comma leaves \.{cweave}'s narrow thin space
 	case catRel:
-		return gRel // a relation or assignment leaves cweave's wide thick space
+		return gRel // a relation or assignment leaves \.{cweave}'s wide thick space
 	}
 	return gWide
 }
@@ -1878,7 +1878,7 @@ brace, or a slice colon; a full block space after a statement block's brace or a
 block-heading keyword (so \.{if x \char123} reads evenly on both sides of the
 clause); the wider word space between two words, \.{cweave}'s text interword space
 (\.{var foo Type}, \.{func bar}, \.{n int}); the thin space after a comma, the thick
-space after a relation, and the plain medmuskip after any other operator or a colon.
+space after a relation, and the plain \.{\\medmuskip} after any other operator or a colon.
 A close bracket clings to a following element type so that an array or map type sets
 like its slice: \.{[256]int} and \.{map[K]V} match \.{[]int}.
 @<Space code tokens by grammar@>=
@@ -1892,9 +1892,9 @@ func afterNonOp(left spaceCat) int {
 	case catExpr, catKeyword, catFunc, catMap, catTypeKw, catClose, catEmptyParen:
 		return gWord // two adjacent words, or a func result and its type: |n int|, |func() T|
 	case catComma:
-		return gPunct // a comma leaves cweave's narrow thin space
+		return gPunct // a comma leaves \.{cweave}'s narrow thin space
 	case catRel:
-		return gRel // a relation or assignment leaves cweave's wide thick space
+		return gRel // a relation or assignment leaves \.{cweave}'s wide thick space
 	}
 	return gWide
 }
@@ -1902,8 +1902,8 @@ func afterNonOp(left spaceCat) int {
 @ An {\it operand end\/} is a token a value can finish with, so that a following
 |*|, |&|, |-|, |+|, or |<-| is the binary form, not the unary---|classify| makes
 that call to tell a |catUnary| from a |catBinop|. A closed |()| ends an operand
-just as |)| would, so a chained call or index after an empty call --- |f()(x)|,
-|f()[0]| --- stays tight.
+just as |)| would, so a chained call or index after an empty call---|f()(x)|,
+|f()[0]|---stays tight.
 @<Space code tokens by grammar@>=
 func isOperandEnd(k tokKind, text string) bool {
 	switch k {
@@ -1946,11 +1946,11 @@ func spreadEllipsis(toks []token, k int) bool {
 	return false
 }
 
-@ These are the operators \.{cweave} sets with the wide thickmuskip: it makes each a
-\TEX/ |\mathrel|, where \.+ or \.* is a |\mathbin| with the narrower medmuskip. Most
+@ These are the operators \.{cweave} sets with the wide \.{\\thickmuskip}: it makes each a
+\TEX/ \.{\\mathrel}, where \.+ or \.* is a \.{\\mathbin} with the narrower \.{\\medmuskip}. Most
 are what one expects---the comparisons and the assignments---but \.{cweave} also
-draws bitwise-or as \.{\char124} (|\mid|) and the shifts as $\ll$ and $\gg$, all
-three relations, so they take the thick space too. |gweave| mirrors the whole set,
+draws bitwise-or as \.{\char124} (\.{\\mid}) and the shifts as $\ll$ and $\gg$, all
+three relations, so they take the thick space too. \.{gweave} mirrors the whole set,
 so \.{a == b}, \.{a\char124b}, and \.{a<<b} breathe wider than \.{a + b}, exactly as
 in \.{cweave}.
 @<Space code tokens by grammar@>=
@@ -2088,11 +2088,11 @@ math. Keywords and builtins are set bold (\.{\\KW}), identifiers italic
 (\.{\\ID}). A typewriter macro---an \.{@@d} name or a predeclared constant---%
 uses \.{\\MAC}, which wraps \.{\\tentex} in an \.{\\hbox} so it works in the
 surrounding math mode; the sole exception is |nil|, \GO/'s null value, shown with
-a symbol (\.{\\nil}, a capital lambda) as cweave shows \CEE/'s \.{NULL}. An
+a symbol (\.{\\nil}, a capital lambda) as \.{cweave} shows \CEE/'s \.{NULL}. An
 identifier reformatted by \.{@@f name TeX} is set as the control sequence
-|\name| (see |texControlSeq|), letting you dress a plain name up as any bit of
+\.{\\name} (see |texControlSeq|), letting you dress a plain name up as any bit of
 mathematics you please. A comment is set in roman with \.{\\CM} (escaped for
-roman text mode, not the typewriter \.{\\charNN} codes, but letting $...$ math
+roman text mode, not the typewriter \.{\\charNN} codes, but letting \.{\$...\$} math
 through), its leading \.{//} tightened by a small kern (\.{\\commentkern}),
 whose two slashes are otherwise set rather far apart.
 @<Render one token@>=
@@ -2151,7 +2151,7 @@ func texControlSeq(name string) string {
 	return b.String()
 }
 
-@ |renderNumber| classifies a numeric literal the way cweave does. A hexadecimal
+@ |renderNumber| classifies a numeric literal the way \.{cweave} does. A hexadecimal
 literal (|0x|\dots) is set in typewriter with a superscript \.{\#}; an octal literal
 (a classic |0|\dots, or |0o|\dots) gets a small raised circle and oldstyle italic
 digits; a binary literal (|0b|\dots) a superscript |b|; a decimal or floating
@@ -2203,17 +2203,17 @@ func groupDigits(s string) string {
 
 @ |processTex| transforms commentary: \GO/ code inline, \.{@@<refs@@>}, \.{@@@@} to
 a literal at-sign, and index entries (\.{@@\^ @@. @@:}) are recorded and removed.
-Everything else -- the user's \TEX/ -- passes through unchanged.
+Everything else---the user's \TEX/---passes through unchanged.
 @<Process commentary \TEX/@>=
 func (wv *Weaver) processTex(secNum int, s string) string {
 	var b strings.Builder
 	n := len(s)
 	i := 0
-	pendingDef := false // an \.{@@!} awaits the next |...| span
+	pendingDef := false // an \.{@@!} awaits the next \.{|...|} span
 	for i < n {
 		c := s[i]
 		if c == '\\' && i+1 < n && s[i+1] == '|' {
-			b.WriteString("|") // \.{|} is a literal bar in prose
+			b.WriteString("|") // \.{\\|} is a literal bar in prose
 			i += 2
 			continue
 		}
@@ -2225,8 +2225,8 @@ func (wv *Weaver) processTex(secNum int, s string) string {
 	return b.String()
 }
 
-@ A |...| span in prose is set as the inline \GO/ code it represents, via
-|renderInline|; a literal bar is written \.{\|} and handled above. An \.{@@!}
+@ A \.{\|...\|} span in prose is set as the inline \GO/ code it represents, via
+|renderInline|; a literal bar is written \.{\\\|} and handled above. An \.{@@!}
 just before the span is passed into it, so its first identifier indexes as a
 definition.
 @<Set an inline code span in prose@>=
@@ -2289,7 +2289,7 @@ if c == '@@' && i+1 < n {
 			continue
 		}
 	case '!':
-		pendingDef = true // underline the next |...| name's index entry; print nothing
+		pendingDef = true // underline the next \.{|...|} name's index entry; print nothing
 		i += 2
 		continue
 	}
@@ -2331,7 +2331,7 @@ func closeUpBlankedLine(woven, s string, after int) int {
 	return after
 }
 
-@ |renderInline| formats a |...| inline \GO/ fragment from prose, recording its
+@ |renderInline| formats a \.{\|...\|} inline \GO/ fragment from prose, recording its
 identifiers in the index.
 @<Render an inline code fragment@>=
 func (wv *Weaver) renderInline(secNum int, code string) string {
@@ -2426,7 +2426,7 @@ case common.AIndexDef:
 not the source's. A significant token is classified, recorded in the index when
 the run records and the name is indexable---as a definition if an \.{@@!} stands
 before it, as in a code part---and set in its effective class---a
-field tag inside a |...| taking roman backquotes just as one in a code part does.
+field tag inside a \.{\|...\|} taking roman backquotes just as one in a code part does.
 The |indenter| rides along so the classifier can tell a block brace from a
 composite one, a slice colon from a map's, exactly as it does in a code part.
 @<Set one token of an inline atom@>=
@@ -2458,10 +2458,10 @@ prevPrevSigText = prevSigText
 prevSigKind, prevSigText = t.kind, t.text
 
 @ |renderComment| typesets a code comment. As in \.{CWEB}, the comment is \TEX/:
-a |...| span inside it is set as the \GO/ code it represents (via |inlineCode|),
+a \.{\|...\|} span inside it is set as the \GO/ code it represents (via |inlineCode|),
 and everything else passes through verbatim, so ordinary \TEX/ control sequences
-work -- at the cost (again as in \.{CWEB}) that the author must escape any \TEX/
-specials. A literal bar is written \.{\|}. The whole thing is wrapped in \.{\\CM},
+work---at the cost (again as in \.{CWEB}) that the author must escape any \TEX/
+specials. A literal bar is written \.{\\\|}. The whole thing is wrapped in \.{\\CM},
 with the leading \.{//} of a line comment tightened by a small kern and the
 \.{/*}\thinspace\.{*/} of a block comment set the \.{CWEB} way (see below).
 @<Render a code comment@>=
@@ -2474,7 +2474,7 @@ func (wv *Weaver) renderComment(secNum int, text string) string {
 }
 
 @ |commentBody| walks the comment text, accumulating raw \TEX/ in |lit| and
-flushing it around each recognized span. A backslash-bar \.{\|} is a literal
+flushing it around each recognized span. A backslash-bar \.{\\\|} is a literal
 bar; the two multi-character spans (an opaque typewriter group and an inline
 code span) are handled below; anything else is copied verbatim.
 @<Render a code comment@>=
@@ -2489,7 +2489,7 @@ func (wv *Weaver) commentBody(secNum int, s string) string {
 	n := len(s)
 	for i := 0; i < n; {
 		if s[i] == '\\' && i+1 < n && s[i+1] == '|' {
-			lit.WriteByte('|') // \| is a literal bar
+			lit.WriteByte('|') // \.{\\|} is a literal bar
 			i += 2
 			continue
 		}
@@ -2503,7 +2503,7 @@ func (wv *Weaver) commentBody(secNum int, s string) string {
 }
 
 @ A \.{\\.\{...\}} span is opaque: it passes through verbatim and its interior is
-not scanned for |...| code spans, so a typewriter bar stays literal. An unclosed
+not scanned for \.{\|...\|} code spans, so a typewriter bar stays literal. An unclosed
 span falls through and its backslash is copied like any other character.
 @<Pass an opaque typewriter span through@>=
 if s[i] == '\\' && i+2 < n && s[i+1] == '.' && s[i+2] == '{' {
@@ -2521,7 +2521,7 @@ if s[i] == '\\' && i+2 < n && s[i+1] == '.' && s[i+2] == '{' {
 	}
 }
 
-@ A |...| span is set as the \GO/ code it represents, via |inlineCode|; an
+@ A \.{\|...\|} span is set as the \GO/ code it represents, via |inlineCode|; an
 unmatched bar is copied as a literal bar.
 @<Set an inline code span in the comment@>=
 if s[i] == '|' {
@@ -2571,7 +2571,7 @@ func blockCommentDelims(text string) (open, close, body string) {
 	return open, close, body
 }
 
-@ |renderName| typesets a section name for text mode: a |...| span is set as
+@ |renderName| typesets a section name for text mode: a \.{\|...\|} span is set as
 inline code, as in \.{CWEB} section names, and the rest is passed through verbatim as
 \TEX/, so control sequences (a typewriter group, say) and math typeset, exactly as
 in a starred-section title. A \.{@@(file@@>=} name is different: it is a literal
@@ -2601,7 +2601,7 @@ func (wv *Weaver) renderName(name string) string {
 	return b.String()
 }
 
-@ A |...| span in a name is set as inline code (as in \.{CWEB} section names),
+@ A \.{\|...\|} span in a name is set as inline code (as in \.{CWEB} section names),
 with cross-reference recording turned off since a name is not itself a use site.
 @<Set an inline code span in a name@>=
 if name[i] == '|' {
@@ -2627,7 +2627,7 @@ if name[i] == '|' {
 @ |indexable| keeps out of the index what \.{cweave} keeps out. The blank
 identifier |_| names nothing. The predeclared types---|int|, |string|, |error|,
 and the rest, which the lexer marks |tkBuiltin|---are \GO/'s counterpart of
-\CEE/'s |int| and |size_t|, words \.{cweave} predefines and so never indexes;
+\CEE/'s |int| and \KW{size\_t}, words \.{cweave} predefines and so never indexes;
 listing every |int| in a program would bury the names that matter. (Keywords and
 the predeclared constants |nil|, |true|, |false|, |iota|---\.{cweave}'s \.{NULL}---%
 never get this far: they lex as |tkKeyword| and |tkMacro|.) The test is on the
@@ -2649,7 +2649,7 @@ or as one of a list---|a, b := f()| and |for k, v := range m| declare every name
 before the |:=|, not just the last. So the look-ahead passes over any |, name|
 pairs on the way; anything else, including the |=| of a plain assignment
 |a, b = b, a|, means no. The rest of a keyword's name list (|var a, b int|) is
-|declSites|'s job, below. This is best-effort -- there is no full \GO/ parse --
+|declSites|'s job, below. This is best-effort---there is no full \GO/ parse---%
 but it covers the cases \.{CWEB} underlines in its index.
 @<Decide whether an identifier is a definition@>=
 func isDefinition(prevKind tokKind, prevText string, toks []token, k int) bool {
@@ -2690,7 +2690,7 @@ definitions by |isDefinition| already, so the overlap changes nothing.
 Two more kinds of name are declared out of |isDefinition|'s sight: the fields of a
 |struct|, each at the head of its own line, and the name of a method, which
 follows the receiver's closing parenthesis rather than the |func|. \.{cweave}
-underlines a C structure's members, so |declSites| looks for these too.
+underlines a \CEE/ structure's members, so |declSites| looks for these too.
 @<Decide whether an identifier is a definition@>=
 var groupDeclKeywords = []string{"type", "var", "const"}
 
@@ -2782,7 +2782,7 @@ case ")", "]":
 field, so it is left alone; |*Node| never reaches the test, since it begins with
 an operator. A spec that begins with an identifier is a list of field names only
 if a type follows on the same line: |isEmbeddedField| says the identifier stands
-alone when the next token on its line is a |.|, a tag, a comment, a |;|, the
+alone when the next token on its line is a \.{.}, a tag, a comment, a |;|, the
 closing brace, or nothing at all.
 @<Decide whether an identifier is a definition@>=
 func isEmbeddedField(toks []token, i int) bool {
@@ -2906,7 +2906,7 @@ of its closer (or the end of the tokens, if the list is unclosed). The list's
 entries are split at its own top-level commas. \GO/ names either every entry or
 none: |(a, b int, s ...string)| names |a|, |b|, and |s|, while |(int, error)| or
 |(*Node, io.Reader)| names nothing. The list is named, then, when some entry is an
-identifier followed by more than a qualifying |.|---an entry with a name and a
+identifier followed by more than a qualifying \.{.}---an entry with a name and a
 type---and in a named list each entry begins with its name. An entry that opens
 with a bracket, |(x [4]int)|, counts as named: an array parameter is far more
 common than an unnamed generic type such as |(List[int])|.
@@ -3041,8 +3041,8 @@ type indentFrame struct {
 	openerIndent int  // the indentation this bracket's content is measured from
 	opener       byte // which bracket opened it: a brace, paren, or square bracket
 	isBlock      bool // a statement block, not a composite literal or parentheses
-	isSwitch     bool // a switch/select body: its cases sit at openerIndent
-	sawCase      bool // a case/default label has been seen in this body
+	isSwitch     bool // a |switch| or |select| body: its cases sit at |openerIndent|
+	sawCase      bool // a |case| or |default| label has been seen in this body
 }
 
 @ The |indenter| carries the bracket stack and the little look-behind the special
@@ -3082,8 +3082,8 @@ func (in *indenter) inSquareBracket() bool {
 
 @ A block-opening keyword (|func|, |if|, |for|, |switch|, \dots) arms a pending
 block: a brace that later turns up at its parenthesis depth opens a statement block
-rather than a composite literal. A single slot cannot see the whole picture, though
----the signature |func f(g func() int) {| carries a nested |func| {\it type\/} whose
+rather than a composite literal. A single slot cannot see the whole picture, though---%
+the signature |func f(g func() int) {| carries a nested |func| {\it type\/} whose
 own arming would bury the outer function's, so the body's brace, arriving at depth
 zero, would be misread. So the pending blocks form a stack. |opensBlock| asks whether
 the brace now at hand matches the innermost pending; |dropPendingFrom| discards those
@@ -3368,7 +3368,7 @@ func continuesStmt(t token) bool {
 	return true
 }
 
-@* A Go lexer for the woven output.
+@* A \GO/ lexer for the woven output.
 Unlike \.{go/scanner} this lexer tolerates the partial fragments found in web
 sections and reports whitespace, newlines, and comments as tokens so the
 pretty-printer can preserve layout. State (an open block comment or raw string)
@@ -3629,7 +3629,7 @@ default:
 @ The multi-character operators (longest first) and the greedy matcher that
 combines them into single tokens. The empty pairs |[]|, |{}|, and |()| are kept
 whole so the typesetter can give them a thin space. \.{->} is not a \GO/
-operator at all---no valid program writes one---but prose often quotes C, so we
+operator at all---no valid program writes one---but prose often quotes \CEE/, so we
 keep it whole and set it as \.{CWEB} does (see |renderOp|).
 @<Match a multi-character operator@>=
 var multiOps = []string{
@@ -3637,7 +3637,7 @@ var multiOps = []string{
 	"<-", "->", "++", "--", "==", "!=", "<=", ">=", ":=", "&&", "||",
 	"<<", ">>", "&^", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=",
 	"[]", // the empty brackets of a slice/array type, kept as one token
-	"{}", // empty braces (struct{}, interface{}, T{}), kept as one token
+	"{}", // empty braces (|struct{}|, |interface{}|, |T{}|), kept as one token
 	"()", // an empty call or parameter list, kept as one token
 }
 
@@ -3831,7 +3831,7 @@ case ":=":
 
 @ Bitwise-or is \.{CWEB}'s \.{\\mid}, a relation bar; exclusive-or borrows
 \.{CWEB}'s circled plus for \.{\^}; the shifts are tight double angles. Each
-assignment form simply appends an \.{=}. Bit-clear, \.{\&\^}, is \GO/'s alone---C
+assignment form simply appends an \.{=}. Bit-clear, \.{\&\^}, is \GO/'s alone---\CEE/
 has no such operator, so its glyph is a choice and not a tradition---and it goes
 out through a macro of its own, \.{\\AN}, a circled backslash by default, on the same
 reasoning as \.{\\K} above.
@@ -3851,10 +3851,10 @@ case "&^":
 case "&^=":
 	return "\\mathord{\\AN}\\mathord{=}" // and-not-assign
 
-@ \.{->} is C's, not \GO/'s; it appears only where the prose quotes C. \.{CWEB}
+@ \.{->} is \CEE/'s, not \GO/'s; it appears only where the prose quotes \CEE/. \.{CWEB}
 sets it as a small lowered arrow, tight against its operands like a selector dot
 (|p->field|, no space either side), through the macro \.{\\MG}. We borrow the
-same macro and the same tight spacing (see |classify|), so a quoted C member
+same macro and the same tight spacing (see |classify|), so a quoted \CEE/ member
 access reads exactly as it would in a \.{CWEB} document.
 @<Typeset C's arrow@>=
 case "->":
@@ -3878,7 +3878,7 @@ case "--":
 	return "\\mathord{\\MM}"
 
 @ The ellipsis is a single math \.{\\ldots}; the empty bracket, brace, and paren
-pairs get a thin space so their two halves do not jam together --- the same gap
+pairs get a thin space so their two halves do not jam together---the same gap
 regardless of which bracket it is.
 @<Typeset an ellipsis or an empty bracket pair@>=
 case "...":
@@ -3887,10 +3887,10 @@ case "[]":
 	// empty slice/array brackets: a thin space keeps them from jamming
 	return "\\mathord{[}\\,\\mathord{]}"
 case "{}":
-	// empty braces (struct{}, interface{}, T{}): likewise a thin space
+	// empty braces (|struct{}|, |interface{}|, |T{}|): likewise a thin space
 	return "\\mathord{\\{}\\,\\mathord{\\}}"
 case "()":
-	// an empty call or parameter list: the same thin space as [] and {}
+	// an empty call or parameter list: the same thin space as \.{[]} and \.{\{\}}
 	return "\\mathord{(}\\,\\mathord{)}"
 
 @ |tightMathOp| sets each character of an operator as an ordinary atom, so |==|
@@ -3945,7 +3945,7 @@ func escProse(s string) string {
 	return b.String()
 }
 
-@ |escComment| is like |escProse| but lets a |$...$| span pass through verbatim,
+@ |escComment| is like |escProse| but lets a \.{\$...\$} span pass through verbatim,
 so \TEX/ math works inside a comment (as in \.{CWEB}); everything outside the math is
 still escaped for roman text mode.
 @<Escape a comment, passing math through@>=
@@ -3955,7 +3955,7 @@ func escComment(s string) string {
 		if s[i] == '$' {
 			if k := strings.IndexByte(s[i+1:], '$'); k >= 0 {
 				j := i + 1 + k
-				b.WriteString(s[i : j+1]) // the $...$ math span, verbatim
+				b.WriteString(s[i : j+1]) // the \.{\$...\$} math span, verbatim
 				i = j + 1
 				continue
 			}
@@ -4102,7 +4102,7 @@ order, so a {\sc PDF} outline can be built whose nesting follows the \.{@@*}, \.
 \.{@@*2} depths. Each entry carries its depth (for the \.{dvipdfmx} route, which
 nests by level) and its number of direct children (for \.{pdftex}'s count model). A
 final top-level entry, \.{Names of the sections}, lists every section name as a
-collapsible child linking to its defining section, as cweave does.
+collapsible child linking to its defining section, as \.{cweave} does.
 @<Write the PDF bookmarks@>=
 func (wv *Weaver) writeBookmarks(bw *bufio.Writer) {
 	var starred []*common.Section
@@ -4136,7 +4136,7 @@ for i, s := range starred {
 
 @ A final top-level ``Names of the sections'' entry (linking to the destination
 one past the last section) lists every defined section name beneath it, each
-linking to its defining section, as cweave does. The negative child count starts
+linking to its defining section, as \.{cweave} does. The negative child count starts
 the group collapsed; \.{\\outsecname} holds the title, which the Korean backend
 localizes. The whole block is bracketed by \.{\\ifsecs} so that \.{\\nosecs} (and
 \.{\\noinx}), which drop the section-name list, drop its outline too rather than
@@ -4156,7 +4156,7 @@ for _, n := range names {
 bw.WriteString("\\fi\n")
 
 @ |bookmarkTitle| reduces a starred-section title to plain text safe for a {\sc PDF}
-outline: a |...| span keeps its inner text, \.{@@@@} becomes an at-sign, the
+outline: a \.{\|...\|} span keeps its inner text, \.{@@@@} becomes an at-sign, the
 \TEX/-special characters are dropped, and a known text-logo control sequence is
 replaced by its plain form---as \.{CWEB}'s outline sanitizer does---so that a
 title like \.{\\TEX/ escaping} shows ``TeX escaping'' in the bookmark list, not a
@@ -4201,7 +4201,7 @@ if i+1 < n {
 			j++
 		}
 		word := raw[i+1 : j]
-		i = j - 1 // the outer loop's i++ steps past the last letter
+		i = j - 1 // the outer loop's |i++| steps past the last letter
 		if text, ok := bookmarkLogos[word]; ok {
 			b.WriteString(text)
 			if i+1 < n && raw[i+1] == '/' {
@@ -4227,7 +4227,7 @@ subset in |defs| are where it is defined).
 @<Write the index@>=
 type indexItem struct {
 	sortKey string
-	render  string // typeset form of the entry head (\.{\\ID}{...}, \.{\\IR}{...}, ...)
+	render  string // typeset form of the entry head (\.{\\ID\{...\}}, \.{\\IR\{...\}}, \dots)
 	secs    map[int]bool
 	defs    map[int]bool
 }
@@ -4254,7 +4254,7 @@ func (wv *Weaver) writeIndex(bw *bufio.Writer) {
 
 @ An identifier's index head follows its display class: a typewriter name (a
 \.{@@d} macro or a predeclared constant) is set in typewriter, an \.{@@f name TeX}
-name as its own control sequence, a type (declared with \.{\|type\|}, or so named
+name as its own control sequence, a type (declared with |type|, or so named
 by \.{@@f name int}) in bold, everything else italic. Setting a type's index head
 bold is what \.{cweave} does---its \.{common.idx} lists a |typedef| like
 \.{boolean} as \.{\\I\\\&\{boolean\}}---and \.{\\KW} is \.{GWEB}'s \.{\\\&}. A use
@@ -4277,7 +4277,7 @@ head := func(name string) string {
 	case tkTeXCS:
 		return "$\\" + texControlSeq(name) + "$" // its macro assumes math mode
 	case tkBuiltin:
-		return "\\KW{" + escIdent(name) + "}" // a defined type: bold, as cweave's \&
+		return "\\KW{" + escIdent(name) + "}" // a defined type: bold, as \.{cweave}'s \.{\\\&}
 	}
 	return "\\ID{" + escIdent(name) + "}"
 }
@@ -4426,8 +4426,8 @@ func (wv *Weaver) sortedSectionNames() []string {
 
 @ |usedNote| renders the ``Used in section(s) \dots'' note for the section-names
 list, or |""| when the section is never used. The wording is deferred to the
-|\Nused|/|\Nuseds| macros (singular/plural) so a localization file can
-translate it, exactly as |\U|/|\Us| do for the under-definition notes.
+\.{\\Nused}/\.{\\Nuseds} macros (singular/plural) so a localization file can
+translate it, exactly as \.{\\U}/\.{\\Us} do for the under-definition notes.
 @<The ``used in'' note@>=
 func (wv *Weaver) usedNote(uses map[int]bool) string {
 	if len(uses) == 0 {
@@ -4530,11 +4530,11 @@ println(x)
 	}
 }
 
-@ The back matter ends with a top-level "Names of the sections" \sc {PDF} outline
+@ The back matter ends with a top-level ``Names of the sections'' {\sc PDF} outline
 entry (\.{\\outsecname}) linking to a destination on the section-names page
 (numbered one past the last section), under which every section name is a
-collapsible child linking to its defining section, as cweave does. Here the
-one name "x" is defined in section 2, so the group has a single child and a
+collapsible child linking to its defining section, as \.{cweave} does. Here the
+one name |x| is defined in section 2, so the group has a single child and a
 negative count (collapsed).
 @(gweave_test.go@>=
 func TestNamesBookmark(t *testing.T) {
@@ -4564,8 +4564,8 @@ func TestWeaveSectionClosesConditional(t *testing.T) {
 	for _, m := range []string{`\M{`, `\N{`, `\Ms{`, `\Ns{`} {
 		opens += strings.Count(out, m)
 	}
-	// Each headline opens one \ifon that a \fi closes; the back matter's \ifsecs
-	// bookmark block adds one more balanced \fi.
+	// Each headline opens one \.{\\ifon} that a \.{\\fi} closes; the back matter's \.{\\ifsecs}
+	// bookmark block adds one more balanced \.{\\fi}.
 	if fis := strings.Count(out, "\n\\fi\n"); fis != opens+1 {
 		t.Errorf("want %d closing \\fi, got %d:\n%s", opens+1, fis, out)
 	}
@@ -4620,7 +4620,7 @@ s := "a\tb"
 	}
 }
 
-@ A blank inside a string literal prints as a visible space (\.{\\SP}), as cweb
+@ A blank inside a string literal prints as a visible space (\.{\\SP}), as \.{CWEB}
 does; each blank becomes its own marker.
 @(gweave_test.go@>=
 func TestWeaveStringVisibleSpace(t *testing.T) {
@@ -4644,7 +4644,7 @@ func TestWeaveQCommentInProse(t *testing.T) {
 }
 
 @ A \.{@@t...@@>} control text is a \TEX/ box set amid the code; \.{gweave} wraps
-it in an \.{\\hbox} as \.{cweave} does, so math (cweb's own \.{2@@t\$\^\{15\}\$@@>}
+it in an \.{\\hbox} as \.{cweave} does, so math (\.{CWEB}'s own \.{2@@t\$\^\{15\}\$@@>}
 trick) survives the surrounding math mode instead of derailing it.
 @(gweave_test.go@>=
 func TestWeaveTeXBoxInCode(t *testing.T) {
@@ -4671,7 +4671,7 @@ func TestWeaveInnerCControlCodes(t *testing.T) {
 	}
 }
 
-@ \.{nil} prints as a symbol (\.{\\nil}), the way cweb shows \CEE/'s \.{NULL}, not in
+@ \.{nil} prints as a symbol (\.{\\nil}), the way \.{CWEB} shows \CEE/'s \.{NULL}, not in
 typewriter; the other predeclared constants stay typewriter.
 @(gweave_test.go@>=
 func TestWeaveNilSymbol(t *testing.T) {
@@ -4702,7 +4702,7 @@ func TestWeaveNumberSeparator(t *testing.T) {
 	}
 }
 
-@ The leading ``\.{//}" of a comment is tightened with \.{\\commentkern}.
+@ The leading \.{//} of a comment is tightened with \.{\\commentkern}.
 @(gweave_test.go@>=
 func TestWeaveCommentSlashKern(t *testing.T) {
 	out := weaveString(t, "@@ x\n@@c\nx := 1 // hi\n")
@@ -4766,8 +4766,8 @@ println(x + 1)
 		`\II{\ID{x}}{`,            // x indexed
 		`\SND{1}`,                   // x defined via := in section 1
 		`\NS{use x}`,               // named section in the list
-		`\U{`,                      // "used in" note
-		`\A{`,                      // "also defined in" note (two def sites)
+		`\U{`,                      // ``used in'' note
+		`\A{`,                      // ``also defined in'' note (two def sites)
 	}
 	for _, c := range checks {
 		if !strings.Contains(out, c) {
@@ -4776,7 +4776,7 @@ println(x + 1)
 	}
 }
 
-@ Struct fields and method names are definitions too, as a C structure's members
+@ Struct fields and method names are definitions too, as a \CEE/ structure's members
 are to \.{cweave}; embedded fields, result types, and receivers are not.
 @(gweave_test.go@>=
 func TestWeaveIndexFieldsAndMethods(t *testing.T) {
@@ -4940,8 +4940,8 @@ func f(ch chan int) {
 	}
 }
 
-@ A name declared with `type' is a user type and renders bold (\.{\\KW})
-everywhere, like a predeclared type -- as cweave does.
+@ A name declared with |type| is a user type and renders bold (\.{\\KW})
+everywhere, like a predeclared type---as \.{cweave} does.
 @(gweave_test.go@>=
 func TestWeaveTypeNamesAreBold(t *testing.T) {
 	out := weaveString(t, `@@ x
@@ -4995,7 +4995,7 @@ func TestWeaveCallParenTight(t *testing.T) {
 
 @ Two adjacent words---a keyword and a name, a name and its type---get the wider
 \.{\\W}, \.{cweave}'s text interword space (\.{var foo Type}, \.{n int}), while an
-operator keeps the narrower medmuskip \.{\\GS} (\.{a + b}).
+operator keeps the narrower \.{\\medmuskip} of \.{\\GS} (\.{a + b}).
 @(gweave_test.go@>=
 func TestWeaveWordSpacing(t *testing.T) {
 	out := weaveString(t, "@@ x\n@@c\nvar foo Type\nfunc bar(n int) T\nz := a + b\n")
@@ -5076,7 +5076,7 @@ func TestWeaveTypeSpacing(t *testing.T) {
 	}
 }
 
-@ These are the Go-only spacing decisions with no \CEE/ analogue, frozen so they do
+@ These are the \GO/-only spacing decisions with no \CEE/ analogue, frozen so they do
 not regress. A spread \.{...} in a call clings to its operand, while a variadic
 parameter's \.{...int} keeps the ordinary medium space---the two are told apart by
 what follows the \.{...}. Channel send is left at the medium space, matched to
@@ -5161,7 +5161,7 @@ func TestWeaveCaretOperators(t *testing.T) {
 
 @ A unary \.\^ is the complement and shows as \.{\\CP}, whatever stands before it: an
 operator, a bracket, a comma, a keyword, another caret. A binary one is still a
-circled plus, and so is a caret alone in a |...|.
+circled plus, and so is a caret alone in a \.{\|...\|}.
 @(gweave_test.go@>=
 func TestWeaveComplement(t *testing.T) {
 	const cp, xor = `\mathord{\CP}`, `\mathord{\oplus}`
@@ -5254,7 +5254,7 @@ func TestWeaveQualifiedTypeBoldInIndex(t *testing.T) {
 	}
 }
 
-@ A name declared with \.{\|type\|} is a type, so \.{cweave} sets it bold in the
+@ A name declared with |type| is a type, so \.{cweave} sets it bold in the
 index (\.{\\\&}); \.{gweave} does the same with \.{\\KW}. An ordinary identifier
 stays italic (\.{\\ID}).
 @(gweave_test.go@>=
@@ -5299,7 +5299,7 @@ func TestWeaveMacroMultipleNames(t *testing.T) {
 }
 
 @ The special right-hand side |TeX| makes \.{@@f name TeX} typeset the identifier
-as its own control sequence |\name|, with an underscore transliterated to |x| (so
+as its own control sequence \.{\\name}, with an underscore transliterated to |x| (so
 |two_words| goes through \.{\\twoxwords}).
 @(gweave_test.go@>=
 func TestWeaveTeXFormat(t *testing.T) {
@@ -5604,7 +5604,7 @@ func TestWeaveIotaConst(t *testing.T) {
 
 @ The index follows \.{cweave}'s alphabet: punctuation, then |_|, then the letters
 with case folded, then the digits---so an entry opening with a digit files after
-the letters, and |x_1| < |xa| < |x1|. The section-name list is ordered by plain
+the letters, and |x_1 < xa < x1|. The section-name list is ordered by plain
 bytes instead, upper case apart from lower, as \.{cweave} orders it.
 @(gweave_test.go@>=
 func TestWeaveIndexCollation(t *testing.T) {
@@ -5964,7 +5964,7 @@ func g() { @@<chunk@@> }
 
 @ A section name wrapped across lines (a newline inside \.{@@<...@@>}) must match
 the same name written on one line, as in \.{CWEB}. Otherwise the reference
-resolves to section 0, which also crashes luatex's {\sc PDF} backend.
+resolves to section 0, which also crashes \.{luatex}'s {\sc PDF} backend.
 @(gweave_test.go@>=
 func TestWrappedSectionName(t *testing.T) {
 	out := weaveString(t, "@@* Start.\n@@c\nfunc main() { @@<do the\nthing@@> }\n@@ @@<do the thing@@>=\nx := 1\n")
@@ -5976,7 +5976,7 @@ func TestWrappedSectionName(t *testing.T) {
 	}
 }
 
-@ Code comments follow the \.{CWEB} rules: a |...| span is set as the \GO/ code it
+@ Code comments follow the \.{CWEB} rules: a \.{\|...\|} span is set as the \GO/ code it
 names (not printed literally), a \.{\\.\{...\}} typewriter span passes through
 verbatim rather than being escaped character by character, and an unmatched bar
 stays a literal bar without turning the rest of the comment into code.
@@ -6018,7 +6018,7 @@ func TestInlineCodeUsesGPB(t *testing.T) {
 	if strings.Contains(out, `$\ID{maxDim}$`) {
 		t.Errorf("gweave must not add its own $...$ around a span; \\PB decides:\n%s", out)
 	}
-	// A |...| in a comment is wrapped in \PB too.
+	// A \.{|...|} in a comment is wrapped in \.{\\PB} too.
 	cm := weaveString(t, "@@ x\n@@c\nvar _ = 0 // note |y| here\n")
 	if !strings.Contains(cm, `\PB{\ID{y}}`) {
 		t.Errorf("a comment span should render as \\PB{\\ID{y}}:\n%s", cm)
@@ -6037,7 +6037,7 @@ func TestWeaveEmptyBrackets(t *testing.T) {
 	if strings.Contains(out2, `\mathord{[}\,`) {
 		t.Errorf("index brackets a[i] should not get a thin space:\n%s", out2)
 	}
-	// Empty braces (struct{}, ...) get a thin space; non-empty braces do not.
+	// Empty braces (|struct{}|, \dots) get a thin space; non-empty braces do not.
 	out3 := weaveString(t, "@@ x\n@@c\ntype E struct{}\n")
 	if !strings.Contains(out3, `\mathord{\{}\,\mathord{\}}`) {
 		t.Errorf("empty braces {} should get a thin space:\n%s", out3)
@@ -6049,7 +6049,7 @@ func TestWeaveEmptyBrackets(t *testing.T) {
 }
 
 @ An empty call or parameter list, \.{()}, gets the same thin space as \.{[]} and
-\.{\{\}} --- the gap this section fixes was cramped before. A non-empty \.{(x)}
+\.{\{\}}---the gap this section fixes was cramped before. A non-empty \.{(x)}
 must stay tight, exactly as a non-empty \.{\{x\}} does above.
 @(gweave_test.go@>=
 func TestWeaveEmptyParens(t *testing.T) {
@@ -6064,7 +6064,7 @@ func TestWeaveEmptyParens(t *testing.T) {
 }
 
 @ A method receiver's own parentheses still get a full space even when the
-method's parameter list --- past the name --- is empty; |isMethodReceiver| must
+method's parameter list---past the name---is empty; |isMethodReceiver| must
 recognize that trailing \.{()} as a parameter list, not mistake the receiver for
 a function literal. A chained call or index after an empty call, \.{f()(x)} or
 \.{f()[0]}, stays as tight as it would after any other operand.
@@ -6081,7 +6081,7 @@ func TestWeaveEmptyParensMethodReceiver(t *testing.T) {
 }
 
 @ A statement ending in an empty call or parameter list, such as a bare function
-type, still closes its statement --- the next line must not be misread as its
+type, still closes its statement---the next line must not be misread as its
 continuation and over-indented.
 @(gweave_test.go@>=
 func TestWeaveEmptyParensStatementEnd(t *testing.T) {
@@ -6096,12 +6096,12 @@ spacing audit, frozen as a regression test. Each operator's woven gap was measur
 by rendering both systems, to equal the width \.{cweave} sets it at; freezing the
 gap macro here makes any later change to the gap table that drifts from \.{cweave}
 fail in \.{CI}, where a full \TEX/ render is not available. The macros' measured
-widths: \.{\\punct} is \.{cweave}'s thinmuskip (3mu, 1.667pt), \.{\\GS} the
-medmuskip (4mu, 2.22pt), \.{\\rel} the thickmuskip (5mu, 2.778pt); \./ joins tight,
+widths: \.{\\punct} is \.{cweave}'s \.{\\thinmuskip} (3mu, 1.667pt), \.{\\GS} the
+\.{\\medmuskip} (4mu, 2.22pt), \.{\\rel} the \.{\\thickmuskip} (5mu, 2.778pt); \./ joins tight,
 an ordinary atom.
 
 @ Arithmetic, bitwise-and, xor, and the logical operators are all \.{cweave}
-|\mathbin|s, so they keep the medium \.{\\GS}; \./ alone is an ordinary atom and
+\.{\\mathbin}s, so they keep the medium \.{\\GS}; \./ alone is an ordinary atom and
 sets tight.
 @(gweave_test.go@>=
 var spacingLockBinop = []struct{ src, want string }{
@@ -6117,7 +6117,7 @@ var spacingLockBinop = []struct{ src, want string }{
 }
 
 @ The relations and assignments take the thick \.{\\rel}; so do bitwise-or and the
-shifts, which \.{cweave} draws as the relations |\mid|, $\ll$, and $\gg$.
+shifts, which \.{cweave} draws as the relations \.{\\mid}, $\ll$, and $\gg$.
 @(gweave_test.go@>=
 var spacingLockRel = []struct{ src, want string }{
 	{"a == b", `\ID{a}$\rel $\mathord{\equiv}$\rel $\ID{b}`},
@@ -6162,9 +6162,9 @@ func TestGapMacroWidthsMatchCweave(t *testing.T) {
 	}
 	text := string(src)
 	for _, w := range []struct{ macro, em string }{
-		{`\def\punct{`, ".1667em"}, // cweave thinmuskip, 3mu
-		{`\def\GS{`, ".222em"},      // cweave medmuskip, 4mu
-		{`\def\rel{`, ".2778em"},   // cweave thickmuskip, 5mu
+		{`\def\punct{`, ".1667em"}, // \.{cweave}'s \.{\\thinmuskip}, 3mu
+		{`\def\GS{`, ".222em"},      // \.{cweave}'s \.{\\medmuskip}, 4mu
+		{`\def\rel{`, ".2778em"},   // \.{cweave}'s \.{\\thickmuskip}, 5mu
 	} {
 		i := strings.Index(text, w.macro)
 		if i < 0 {
@@ -6235,7 +6235,7 @@ func TestBookmarkTitle(t *testing.T) {
 
 @ @(gweave_test.go@>=
 func TestWeaveInjectsGwebmac(t *testing.T) {
-	// gweave supplies \.{\\input} gwebmac; the .gw file need not.
+	// \.{gweave} supplies \.{\\input gwebmac}; the \.{.gw} file need not.
 	out := weaveString(t, "@@ x\n@@c\npackage main\n")
 	if !strings.HasPrefix(out, "\\input gwebmac\n") {
 		t.Errorf("woven output should start with \\input gwebmac, got:\n%.30q", out)
