@@ -36,7 +36,7 @@ compiler needs, and \.{gweave} produces a typeset document for people.
 \.{GWEB} is itself written this way, and this document is the proof: the very
 sources printed here are what \.{gtangle} turns into the \GO/ of the program, and
 what \.{gweave} turns into the pages you are reading. The system is organized as
-three short webs, presented in turn:
+three webs, presented in turn:
 
 \smallskip
 \item{$\bullet$} the \.{common} package---the shared front end that parses a \.{.gw}

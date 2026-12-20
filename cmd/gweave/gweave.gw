@@ -1379,7 +1379,7 @@ case common.AIndexDef:
 operand would---so it takes the operand's gap from whatever precedes it, and leaves
 an operand (|catExpr|) behind for whatever follows, exactly as the inline path sets
 it. A reference that opens its own line takes the |indenter|'s indent and no leading
-space; a hand-placed \.{@@;} that already fixed the gap is left alone.
+space; where a \.{@@\&} or \.{@@\|} has already fixed the gap, it is left alone.
 @<Set a section reference, spaced as an operand@>=
 if atLineStart {
 	indent = in.beginGeneric()
@@ -1516,7 +1516,7 @@ Like \.{cweave}, and unlike the source-driven scheme it replaces, \.{gweave}
 decides the space between two code tokens from what they are, not from whether the
 author happened to leave a blank between them. It does this in two steps, and the
 whole rule set lives in those two steps rather than being scattered across a pile of
-special cases. First, |classify| maps each token to one of two dozen {\it spacing
+special cases. First, |classify| maps each token to one of some thirty {\it spacing
 categories\/}---the grammatical role that governs the gaps around it---resolving
 there the handful of ambiguities a token alone cannot settle: a statement block's
 brace from a composite literal's, a call's parenthesis from a grouping one, a
@@ -1699,8 +1699,8 @@ case "[":
 @<Classify a sign or a binary operator@>
 
 @ An open parenthesis is a call's when it follows an operand, a receiver's when it
-follows |func| and |isMethodReceiver| says so, a func type's or literal's (the same
-hair space as a call's) after any other |func|, and a plain grouping otherwise.
+follows |func| and |isMethodReceiver| says so, a func type's or literal's (set
+tight, like a call's) after any other |func|, and a plain grouping otherwise.
 @<Classify an open parenthesis@>=
 if pk == tkKeyword && pt == "func" {
 	if isMethodReceiver(toks, k) {
@@ -3390,7 +3390,7 @@ type tokKind int
 const (
 	tkIdent   tokKind = iota // ordinary identifier
 	tkKeyword                // \GO/ reserved word
-	tkBuiltin                // predeclared type or constant (also set bold)
+	tkBuiltin                // predeclared type (also set bold)
 	tkNumber                 // numeric literal
 	tkString                 // \.{"..."} or \.{`...`} or \.{'...'}
 	tkComment                // \.{//} or \.{/* */} text (no trailing newline)
@@ -3416,7 +3416,8 @@ type lexState struct {
 	inRawString    bool
 }
 
-@ The reserved words and the predeclared types and constants (both set bold).
+@ The reserved words and the predeclared types, both set bold, and the predeclared
+constants, which are not.
 @<Reserved words and predeclared names@>=
 var goKeywords = map[string]bool{
 	"break": true, "case": true, "chan": true, "const": true, "continue": true,
@@ -3705,9 +3706,9 @@ func indexStr(s, sub string, from int) int {
 
 @* \TEX/ escaping.
 Three contexts need different treatment: identifiers and keywords (only |_| is
-troublesome); typewriter text for strings and comments (every \TEX/ special is
-emitted as a \.{\\charNN} code so it prints literally); and prose names and math
-operators (text- or math-mode-safe sequences).
+troublesome); typewriter text for strings (every \TEX/ special is
+emitted as a \.{\\charNN} code so it prints literally); and math operators and
+comments (math- or text-mode-safe sequences).
 @c
 @<Escape an identifier@>
 @<Escape typewriter text@>
@@ -3906,7 +3907,8 @@ func tightMathOp(s string) string {
 	return b.String()
 }
 
-@ |escProse| escapes text for ordinary roman text mode (used for section names).
+@ |escProse| escapes text for ordinary roman text mode, one character at a time for
+|escComment|.
 @<Escape roman prose@>=
 func escProse(s string) string {
 	var b strings.Builder
@@ -3945,7 +3947,10 @@ func escProse(s string) string {
 	return b.String()
 }
 
-@ |escComment| is like |escProse| but lets a \.{\$...\$} span pass through verbatim,
+@ A comment in a code part is the author's \TEX/ and goes through |renderComment|;
+the only comment escaped here is one inside a \.{\|...\|}, which comes to
+|renderToken| with the rest of the span. |escComment| is like |escProse| but lets
+a \.{\$...\$} span pass through verbatim,
 so \TEX/ math works inside a comment (as in \.{CWEB}); everything outside the math is
 still escaped for roman text mode.
 @<Escape a comment, passing math through@>=
