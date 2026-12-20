@@ -14,6 +14,11 @@ expands \.{@@i} includes, optionally applies a change file, and splits the
 result into a sequence of {\it sections\/}. Both \.{gtangle} and \.{gweave}
 are built on top of it, so it plays the role of \.{CWEB}'s \.{common.w}.
 
+I wrote the first version in June 2026 as an ordinary \GO/ package, named |web|. A
+day later \.{GWEB} was able to tangle itself, and since then this web has been the
+source and the \GO/ only its output. At the end of that month I gave the package
+the name that \.{CWEB} has for it.
+
 The skeleton is the package declaration, the imports, and the |Version| constant
 (the \.{GWEB} release, shared by \.{gtangle} and \.{gweave} for their startup
 banner and their \.{-version} output). The named sections that follow supply the
@@ -223,7 +228,9 @@ extension, or is empty, is returned unchanged.
 A web's own extension is \.{.gw}. \.{GWEB} first used \CEE/\.{WEB}'s \.{.w}, but
 that extension is taken: \.{GNU make} has built-in rules that hand any \.{.w}
 file to \.{ctangle} and \.{cweave}, and editors and GitHub take one for
-\.{CWEB}.
+\.{CWEB}. So I renamed all my webs in November 2026. For two weeks a bare \.{wc}
+still found \.{wc.w} when there was no \.{wc.gw}; then I took that out again, and a
+bare name means one thing only.
 @<Supply a default file extension@>=
 func DefaultExt(name, ext string) string {
 	if name == "" || filepath.Ext(name) != "" {
@@ -283,6 +290,12 @@ reach the master's own limbo, where |extractLimboFormats| registers them
 globally---which is what they meant in the included web to begin with. The
 origin map rides along, so diagnostics still cite the file the directives were
 written in.
+
+I noticed the trouble in July 2026, when the three webs of \.{GWEB} began to share
+their directives in one file; then I saw that the combined document had been
+printing such directives among the code for a long time. I could have let a code
+part contain directives instead, but that would loosen the rule that a section has
+its commentary, its definitions, and its code, in that order.
 @<Take the include's limbo directives out of line@>=
 h, rest, hLocs, restLocs := hoistLimboDirectives(sub, subLocs)
 hoisted = append(hoisted, h...)
@@ -373,7 +386,9 @@ func includeDirective(line string) (name string, ok bool) {
 @ Collecting section names. To resolve an abbreviation ending in \.{...} we need
 the set of canonical (non-abbreviated) names. A full name may appear at a
 definition or at any reference, in code or in commentary, so all of those are
-scanned.
+scanned. My first version looked at the definitions only, and called a section
+undefined if its name was written out where it was used and abbreviated where it
+was defined.
 @<Collect and resolve section names@>=
 func (w *Web) collectNames() {
 	seen := map[string]bool{}
@@ -885,7 +900,10 @@ func findSectionHeaderEnd(src string, i int) ctrl {
 }
 
 @ |extractTitle| returns the text of a starred section up to its first period,
-with whitespace collapsed, for the table of contents.
+with whitespace collapsed, for the table of contents. A period counts only with a
+blank or nothing after it. When I first wove \.{GWEB} with itself, any period
+would do, and the titles that have a name in typewriter broke off in the middle:
+the control sequence \.{\\.} has a period too.
 @<The main parse loop@>=
 func extractTitle(tex string) string {
 	t := strings.TrimLeft(tex, " \t\n")
@@ -1038,7 +1056,8 @@ directive that follows, rather than swallowing the rest of the line. A \.{@@d}
 lists identifiers to set in typewriter, and each word becomes a format; where the
 list ends is settled in the next section. Either way, once the directive is
 parsed, a newline with nothing but blanks before it is dropped, so a line given
-over to directives leaves no blank line in the copied \TEX/.
+over to directives leaves no blank line in the copied \TEX/. (At first I did
+swallow the rest of the line, and the second directive of that example was lost.)
 @<Extract one limbo directive@>=
 var fs []Format
 var j int

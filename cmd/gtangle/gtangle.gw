@@ -142,6 +142,11 @@ extracts compilable \GO/ source from a parsed web, expanding named-section
 references in program order, the \GO/ analogue of \.{CWEB}'s \.{ctangle}. It is part of
 the command's \.{main} package, tangled together with the front end into the
 single file \.{gtangle.go}.
+
+At first the engine was a package of its own, with a web of its own, and the command
+a short program that imported it. But \.{GWEB} is two commands and not a library, so
+nobody else needs to import the engine, and at the end of June 2026 I put the two
+together.
 @c
 @<An output file@>
 @<The tangler and its code pieces@>
@@ -172,6 +177,13 @@ the generated \.{.go}. The buffer marks every line as it goes and
 |thinLineMarks| then drops the ones \GO/'s own line counting already implies, so
 what is written keeps a mark only where the origin jumps---\.{ctangle}'s density,
 with the same positions.
+
+There was a switch at first, \.{-line}. It started out turned off, and the same day I
+turned it on by default; only \.{GWEB}'s own \GO/ was still made without the
+directives, to keep it clean in the repository. Eight days later I dropped the
+switch and the exception with it, to be as faithful as \.{ctangle}. The price is
+that a new line in a web changes the line numbers all through the \GO/ behind it,
+and the committed files show it.
 @<The tangler and its code pieces@>=
 type Tangler struct {
 	w     *common.Web
@@ -288,7 +300,9 @@ comment standing between two struct fields breaks the column block \.{gofmt}
 aligns fields in; with a mark on every line, no field ever gets aligned. Thinning
 removes those comments and so changes what \.{gofmt} itself would write---the
 thinned text is no longer \.{gofmt}'s own output, and \.{gofmt -l} would report
-it. The second pass settles that: what we write is what \.{gofmt} writes.
+it. The second pass settles that: what we write is what \.{gofmt} writes. My
+first version had only one pass, and the check that runs on every push to the
+repository, which has a \.{gofmt -l} in it, turned it down.
 @<Render and gofmt one output@>=
 func (t *Tangler) renderOutput(file string, pieces []codePiece) (Output, error) {
 	o := &buffer{t: t, atLineStart: true}
@@ -311,11 +325,13 @@ func (t *Tangler) renderOutput(file string, pieces []codePiece) (Output, error) 
 @* Thinning the line marks.
 The buffer marks every line, which keeps the map exact no matter how \.{gofmt}
 reflows the text---but it leaves an output where nearly every other line is a
-directive. \GO/ counts lines the way \CEE/ does: \.{//line f:N} fixes the {\it
+directive: 47 percent of all the lines of \.{GWEB}'s own \GO/, when I counted them in
+July 2026. \GO/ counts lines the way \CEE/ does: \.{//line f:N} fixes the {\it
 next\/} line at |f:N| and each line after it advances by one, so a mark that only
 restates what the count already gives is redundant. |thinLineMarks| drops exactly
 those, leaving a mark just where the origin jumps---a new section, an expanded
-refinement---which is the density \.{ctangle} writes by hand.
+refinement---which is the density \.{ctangle} writes by hand. In \.{gweave.go} it
+left 175 marks out of 2072.
 
 Say that \.{p.gw} has a |main| with three statements on lines 6 to 8, of which the
 second is a reference, and that the section it refers to has its code on lines 13
@@ -516,6 +532,11 @@ bracket, so the condition above, put on a line of its own, becomes the statement
 \.{if k < 10;} and the brace after it is an error. Such a reference is therefore
 expanded {\it inline\/} (|o.lineHasCode| and |codeFollows| tell which case we
 are in). A comment that merely follows a reference does not make it inline.
+
+For four months \.{gtangle} did not know this, and I worked around it in my webs by
+putting such an expression into a variable first. My versions of \.{tex.web} and
+\.{mf.web} in \GO/ had six such places between them. In October 2026 I mended the tool
+instead.
 @<Expand a section reference@>=
 name := t.w.Resolve(a.Text)
 def, ok := t.defs[name]
@@ -660,6 +681,12 @@ directive written at the start of a line inside either one is not a directive at
 all---inside a raw string it silently becomes part of the string's value, and
 inside a comment it is just text---so |writeText| marks a line only when the line
 really begins in code.
+
+The first version marked every line and knew nothing of this. The tests of
+\.{gweave} hold whole webs in raw strings, and the tangled tests had a \.{//line}
+between the lines of those webs. They passed all the same: \.{gweave} took
+the marks for comments, and the tests only ask whether certain strings are in the
+output.
 @<The output buffer@>=
 type goLex int
 
