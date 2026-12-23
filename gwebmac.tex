@@ -350,18 +350,19 @@
   \hbox to\pagewidth{\vbox to8.5pt{}\runhead}\vss}\nointerlineskip}
 
 % A starred section records itself in \contentsfile as it is shipped, so \con
-% can build the contents in one pass; the page number is captured by the deferred
-% \write, the title is stashed in a control sequence. \contentsfile (the file the
-% data goes to) and \readcontents (how \con reads it back) are redefinable in
-% limbo, as in cwebmac: to split a long document into separately-typeset pieces
-% and gather their contents in the last one, give each piece its own
-% \contentsfile and let the last \readcontents \input them all. The file is
-% opened lazily, by \opentoc at the first starred section, so that a limbo
-% redefinition of \contentsfile is already in force when it opens.
+% can build the contents in one pass; the page number is captured by the
+% deferred \write, the title is copied into it as characters by \toctitle.
+% \contentsfile (the file the data goes to) and \readcontents (how \con reads
+% it back) are redefinable in limbo, as in cwebmac: to split a long document
+% into separately-typeset pieces and gather their contents in the last one,
+% give each piece its own \contentsfile and let the last \readcontents \input
+% them all. The file is opened lazily, by \opentoc at the first starred
+% section, so that a limbo redefinition of \contentsfile is already in force
+% when it opens.
 \def\contentsfile{\jobname.toc}
 \def\readcontents{\input \contentsfile }
 \newwrite\toc
-\newtoks\toctoks % holds a starred section's title, unexpanded, for the deferred \write
+\def\striptitle#1>{} % drops the "macro:->" that \meaning puts before a macro's body
 \newif\iftocopen
 \def\opentoc{\iftocopen\else\tocopentrue\immediate\openout\toc=\contentsfile \fi}
 
@@ -414,14 +415,15 @@
         \else \penalty-200\vfil\penalty-200\vfilneg\vskip\secskip \fi
   \fi
   \opentoc
-  % The title (#3) must reach the contents run unexpanded. \unexpanded is an e-TeX
-  % primitive, absent from Knuth's tex, so we use plain TeX's own device instead: a
-  % token register, whose contents \the emits without re-expanding. The register is
-  % set after the page break above and read by the deferred \write at ship-out; a
-  % starred section always begins its own page (\secpagedepth), so no later section
-  % overwrites it before then. Only \the\pageno is left for the \write to fill in.
-  \toctoks={#3}%
-  \write\toc{\string\Tline{#1}{#2}{\the\toctoks}{\the\pageno}}%
+  % The title (#3) must reach the contents run unexpanded, though \write expands
+  % its text at ship-out. \unexpanded is an e-TeX primitive, absent from Knuth's
+  % tex, so \meaning spells the title out as plain characters, which no longer
+  % expand. Every \write carries its own copy: several starred sections may share
+  % a page, and a register read at ship-out would give them all the last title.
+  % Only \the\pageno is left for the \write to fill in.
+  \def\toctitle{#3}%
+  \edef\toctitle{\expandafter\striptitle\meaning\toctitle}%
+  \edef\next{\write\toc{\string\Tline{#1}{#2}{\toctitle}{\noexpand\the\pageno}}}\next
   \noindent\dest{#2}{\bf #2\changemark.\quad #3.\quad}\rightskip=0pt\ignorespaces}
 
 % ---- \datethis: timestamp the listing just above section 1 ------------------
