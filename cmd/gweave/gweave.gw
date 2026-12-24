@@ -124,9 +124,7 @@ func run(input, changeFile, outDir string, goTypes bool) error {
 	defer f.Close()
 
 	wv := New(w)
-	if goTypes {
-		@<Format the types and constants that the \GO/ type checker finds@>
-	}
+	if goTypes @<Format the types and constants that the \GO/ type checker finds@>
 	if err := wv.Weave(f); err != nil {
 		return err
 	}
@@ -715,9 +713,7 @@ changed sections, exactly as \.{cweave} does.
 @<Write one section@>=
 func (wv *Weaver) writeSection(bw *bufio.Writer, sec *common.Section) {
 	@<Write the section headline and commentary@>
-	if sec.HasCode {
-		@<Write the section's code part@>
-	}
+	if sec.HasCode @<Write the section's code part@>
 	bw.WriteString("\n\\fi\n") // close the on-conditional the section headline opens
 }
 
@@ -759,18 +755,20 @@ if sec.Starred {
 section's first code line uses \.{\\Br} (no break). A named section emits its
 definition headline first, and its cross-reference notes after the code.
 @<Write the section's code part@>=
-runin := !sec.Starred && strings.TrimSpace(sec.Tex) == ""
-@<Write a named section's definition headline@>
-runinCode := runin && sec.Name == ""
-if runinCode {
-	bw.WriteString("\n\\Br%\n")
-} else {
-	bw.WriteString("\n\\B%\n")
-}
-bw.WriteString(wv.renderCode(sec.Number, sec.Code, runinCode))
-bw.WriteString("\\E\n")
-if sec.Name != "" {
-	bw.WriteString(wv.crossRefNotes(wv.w.Resolve(sec.Name), sec.Number))
+{
+	runin := !sec.Starred && strings.TrimSpace(sec.Tex) == ""
+	@<Write a named section's definition headline@>
+	runinCode := runin && sec.Name == ""
+	if runinCode {
+		bw.WriteString("\n\\Br%\n")
+	} else {
+		bw.WriteString("\n\\B%\n")
+	}
+	bw.WriteString(wv.renderCode(sec.Number, sec.Code, runinCode))
+	bw.WriteString("\\E\n")
+	if sec.Name != "" {
+		bw.WriteString(wv.crossRefNotes(wv.w.Resolve(sec.Name), sec.Number))
+	}
 }
 
 @ A named section's header is \.{\\D}, or \.{\\Dp} for a continuation of an
@@ -2020,9 +2018,7 @@ func (wv *Weaver) inlineCode(code string, secNum int, record bool) string {
 		prevCat = cat
 		started = true
 	}
-	for _, a := range common.ScanCode(code) {
-		@<Render one inline atom@>
-	}
+	for _, a := range common.ScanCode(code) @<Render one inline atom@>
 	b.WriteString("}")
 	return b.String()
 }
@@ -2032,32 +2028,32 @@ single math group rather than into broken lines. \GO/ text is handed to the toke
 loop; a section reference, a \.{@@t} box, or verbatim material stands in for an
 operand, so it is spaced as one; a paste forces its neighbours tight.
 @<Render one inline atom@>=
-switch a.Kind {
-case common.AText:
-	toks := lexGo(a.Text, &st)
-	for k, t := range toks {
-		@<Set one token of an inline atom@>
+{
+	switch a.Kind {
+	case common.AText:
+		toks := lexGo(a.Text, &st)
+		for k, t := range toks @<Set one token of an inline atom@>
+	case common.AIndex:
+		if record {
+			wv.xr.addManualIndex(a.Index, a.Text, secNum)
+		}
+	case common.ATeX:
+		emit(catExpr, "\\hbox{" + a.Text + "}")
+		prevSigKind, prevSigText = tkString, ""
+	case common.AVerbatim:
+		emit(catExpr, "\\ST{" + escTT(a.Text) + "}")
+		prevSigKind, prevSigText = tkString, ""
+	case common.ARef:
+		name := wv.w.Resolve(a.Text)
+		wv.xr.addSectionUse(name, secNum)
+		emit(catExpr, fmt.Sprintf("\\X{%d}{%s}", wv.defNum[name], wv.renderName(name)))
+		prevSigKind, prevSigText = tkIdent, ""
+	case common.APaste:
+		manualGap = true
+		pendingGap = gTight
+	case common.AIndexDef:
+		forceDef = true
 	}
-case common.AIndex:
-	if record {
-		wv.xr.addManualIndex(a.Index, a.Text, secNum)
-	}
-case common.ATeX:
-	emit(catExpr, "\\hbox{" + a.Text + "}")
-	prevSigKind, prevSigText = tkString, ""
-case common.AVerbatim:
-	emit(catExpr, "\\ST{" + escTT(a.Text) + "}")
-	prevSigKind, prevSigText = tkString, ""
-case common.ARef:
-	name := wv.w.Resolve(a.Text)
-	wv.xr.addSectionUse(name, secNum)
-	emit(catExpr, fmt.Sprintf("\\X{%d}{%s}", wv.defNum[name], wv.renderName(name)))
-	prevSigKind, prevSigText = tkIdent, ""
-case common.APaste:
-	manualGap = true
-	pendingGap = gTight
-case common.AIndexDef:
-	forceDef = true
 }
 
 @ Source whitespace is ignored, as in a code part: the spacing is the grammar's,
@@ -2068,32 +2064,34 @@ field tag inside a \.{\|...\|} taking roman backquotes just as one in a code par
 The |indenter| rides along so the classifier can tell a block brace from a
 composite one, a slice colon from a map's, exactly as it does in a code part.
 @<Set one token of an inline atom@>=
-if t.kind == tkSpace || t.kind == tkNewline {
-	continue
-}
-blockBrace := t.kind == tkOp && t.text == "{" && in.opensBlock()
-curCat := classify(t, prevSigKind, prevSigText, toks, k,
-	blockBrace, in.top().isBlock, in.inSquareBracket())
-t = complemented(t, curCat, prevSigText, toks, k)
-qual := qualifierOf(prevSigKind, prevSigText, prevPrevSigText)
-if t.kind == tkIdent || t.kind == tkBuiltin {
-	def := forceDef
-	forceDef = false
-	if record && indexable(t) {
-		if def {
-			wv.xr.addIdentDef(t.text, secNum)
-		} else {
-			wv.xr.addIdentUse(t.text, secNum)
-		}
-		if k, ok := wv.lookupFormat(t.text, qual); ok {
-			wv.xr.noteHead(t.text, k) // so a qualified type's head is bold too
+{
+	if t.kind == tkSpace || t.kind == tkNewline {
+		continue
+	}
+	blockBrace := t.kind == tkOp && t.text == "{" && in.opensBlock()
+	curCat := classify(t, prevSigKind, prevSigText, toks, k,
+		blockBrace, in.top().isBlock, in.inSquareBracket())
+	t = complemented(t, curCat, prevSigText, toks, k)
+	qual := qualifierOf(prevSigKind, prevSigText, prevPrevSigText)
+	if t.kind == tkIdent || t.kind == tkBuiltin {
+		def := forceDef
+		forceDef = false
+		if record && indexable(t) {
+			if def {
+				wv.xr.addIdentDef(t.text, secNum)
+			} else {
+				wv.xr.addIdentUse(t.text, secNum)
+			}
+			if k, ok := wv.lookupFormat(t.text, qual); ok {
+				wv.xr.noteHead(t.text, k) // so a qualified type's head is bold too
+			}
 		}
 	}
+	emit(curCat, renderToken(structTagged(token{kind: wv.effKind(t, qual), text: t.text}, prevSigKind, prevSigText)))
+	in.advance(t)
+	prevPrevSigText = prevSigText
+	prevSigKind, prevSigText = t.kind, t.text
 }
-emit(curCat, renderToken(structTagged(token{kind: wv.effKind(t, qual), text: t.text}, prevSigKind, prevSigText)))
-in.advance(t)
-prevPrevSigText = prevSigText
-prevSigKind, prevSigText = t.kind, t.text
 
 @ |renderComment| typesets a code comment. As in \.{CWEB}, the comment is \TEX/:
 a \.{\|...\|} span inside it is set as the \GO/ code it represents (via |inlineCode|),
@@ -4202,16 +4200,18 @@ failure is only a warning; the type checker cannot be expected to make sense of
 a package whose \.{.go} is stale, and the web is still woven, with whatever
 names could be found.
 @<Format the types and constants that the \GO/ type checker finds@>=
-@<Find the directories |dirs| to check, and the web's |own| \GO/ files@>
-found, err := goCheckedNames(dirs, own)
-if err != nil {
-	fmt.Fprintln(os.Stderr, "gweave: warning: -gotypes:", err)
-}
-before := maps.Clone(wv.format)
-for name, kind := range found {
-	bare := name[strings.LastIndexByte(name, '.')+1:]
-	if _, ok := before[bare]; !ok {
-		wv.noteFormat(name, kind)
+{
+	@<Find the directories |dirs| to check, and the web's |own| \GO/ files@>
+	found, err := goCheckedNames(dirs, own)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "gweave: warning: -gotypes:", err)
+	}
+	before := maps.Clone(wv.format)
+	for name, kind := range found {
+		bare := name[strings.LastIndexByte(name, '.')+1:]
+		if _, ok := before[bare]; !ok {
+			wv.noteFormat(name, kind)
+		}
 	}
 }
 
@@ -4273,9 +4273,7 @@ func goCheckedNames(dirs []string, own map[string]bool) (map[string]tokKind, err
 	}
 	for _, dir := range dirs {
 		@<Parse the \GO/ files in |dir|, and gather the systems they are built for@>
-		for _, goos := range systems {
-			@<Type-check the packages in |dir| as built for |goos|@>
-		}
+		for _, goos := range systems @<Type-check the packages in |dir| as built for |goos|@>
 	}
 	@<Note each name in |consts| that is not in |others|@>
 	if len(errs) > 1 {
@@ -4365,27 +4363,29 @@ The files that this system builds are grouped by their package clause: the
 package and its in-package tests are one package, and the external tests of a
 \.{foo\_test} are another, which imports the first from its source on disk.
 @<Type-check the packages in |dir| as built for |goos|@>=
-saved := build.Default
-build.Default.GOOS = goos
-build.Default.Dir = dir
-build.Default.CgoEnabled = false
-imp := importer.ForCompiler(fset, "source", nil)
-pkgs := map[string][]*ast.File{}
-var order []string // package names in the order first met, for a steady first error
-for i, f := range files {
-	if ok, err := build.Default.MatchFile(dir, filepath.Base(paths[i])); err != nil || !ok {
-		continue
+{
+	saved := build.Default
+	build.Default.GOOS = goos
+	build.Default.Dir = dir
+	build.Default.CgoEnabled = false
+	imp := importer.ForCompiler(fset, "source", nil)
+	pkgs := map[string][]*ast.File{}
+	var order []string // package names in the order first met, for a steady first error
+	for i, f := range files {
+		if ok, err := build.Default.MatchFile(dir, filepath.Base(paths[i])); err != nil || !ok {
+			continue
+		}
+		if pkgs[f.Name.Name] == nil {
+			order = append(order, f.Name.Name)
+		}
+		pkgs[f.Name.Name] = append(pkgs[f.Name.Name], f)
 	}
-	if pkgs[f.Name.Name] == nil {
-		order = append(order, f.Name.Name)
+	for _, pkg := range order {
+		@<If |pkg| is several programs, keep only the web's own files@>
+		@<Type-check the files of |pkg|, noting the names in |seen|@>
 	}
-	pkgs[f.Name.Name] = append(pkgs[f.Name.Name], f)
+	build.Default = saved
 }
-for _, pkg := range order {
-	@<If |pkg| is several programs, keep only the web's own files@>
-	@<Type-check the files of |pkg|, noting the names in |seen|@>
-}
-build.Default = saved
 
 @ The examples of \.{GWEB} live in one directory, each a program of its own with
 its own |main|, and people keep their small programs like that, running them one

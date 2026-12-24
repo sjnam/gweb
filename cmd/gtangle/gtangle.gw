@@ -546,9 +546,7 @@ if !ok {
 if slices.Contains(stack, name) {
 	return fmt.Errorf("circular reference through <%s>", name)
 }
-if o.lineHasCode() || codeFollows(atoms[i+1:]) {
-	@<Expand the reference inside its line@>
-} else {
+if o.lineHasCode() || codeFollows(atoms[i+1:]) @<Expand the reference inside its line@>@/ else {
 	o.newline()
 	if err := t.expandPieces(def, o, append(stack, name)); err != nil {
 		return err
@@ -567,16 +565,18 @@ spans several lines keep their ordinary \.{//line} marks: in the middle of an
 expression a newline does no harm as long as the line before it ends in an
 operator, which is where a multi-line expression breaks anyway.
 @<Expand the reference inside its line@>=
-sub := &buffer{t: t}
-if err := t.expandPieces(def, sub, append(stack, name)); err != nil {
-	return err
+{
+	sub := &buffer{t: t}
+	if err := t.expandPieces(def, sub, append(stack, name)); err != nil {
+		return err
+	}
+	file, ln := t.w.Origin(def[0].line)
+	text, file, ln := inlineText(sub.bytes(), file, ln)
+	o.writeRaw(fmt.Sprintf("/*line %s:%d*/", file, ln))
+	o.writeRaw(text)
+	file, ln = t.w.Origin(line)
+	o.writeRaw(fmt.Sprintf("/*line %s:%d*/", file, ln))
 }
-file, ln := t.w.Origin(def[0].line)
-text, file, ln := inlineText(sub.bytes(), file, ln)
-o.writeRaw(fmt.Sprintf("/*line %s:%d*/", file, ln))
-o.writeRaw(text)
-file, ln = t.w.Origin(line)
-o.writeRaw(fmt.Sprintf("/*line %s:%d*/", file, ln))
 
 @ |codeFollows| reports whether the atoms after a reference put more code on its
 line: text that is not blank and is not just a trailing comment, or another

@@ -73,9 +73,7 @@ func main() {
 
 	@<Guard against regressions@>
 
-	if *allflag {
-		@<Print the solutions@>
-	}
+	if *allflag @<Print the solutions@>
 }
 
 @* The condition from one prime. Write a nonzero rational $x$ as $p^k a/b$, with
@@ -385,13 +383,15 @@ if want, ok := known[N]; ok && count != want {
 the same.
 
 @<Print the solutions@>=
-slices.SortFunc(sols, slices.Compare)
-for i, ds := range sols {
-	terms := make([]string, len(ds))
-	for j, d := range ds {
-		terms[j] = fmt.Sprintf("1/%d²", d)
+{
+	slices.SortFunc(sols, slices.Compare)
+	for i, ds := range sols {
+		terms := make([]string, len(ds))
+		for j, d := range ds {
+			terms[j] = fmt.Sprintf("1/%d²", d)
+		}
+		fmt.Printf("%3d: 1/2 = %s\n", i+1, strings.Join(terms, " + "))
 	}
-	fmt.Printf("%3d: 1/2 = %s\n", i+1, strings.Join(terms, " + "))
 }
 
 @* How much it shrank. With the bound $N=80$ there are five layers to search,

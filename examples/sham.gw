@@ -228,9 +228,7 @@ level++
 v = a.Tip
 taken[id(v)] = true
 if v == z {
-	if level == tmax && deg[id(v)] == 1 {
-		@<Record a solution@>
-	}
+	if level == tmax && deg[id(v)] == 1 @<Record a solution@>
 	goto backtrack
 }
 yy = nil
@@ -305,19 +303,21 @@ cross to the mate side; the exclusive-or of the crossing bits tells us which. Th
 others (an even number of crossings) still form a valid path but do not give a
 new symmetric cycle, so we count them separately as ``wannabees.''
 @<Record a solution@>=
-s := int64(0)
-for k := range tmax {
-	s ^= ark[k].Len & 1
-}
-if s != 0 {
-	*count++
-	if *count%100000 == 0 {
-		report("", *count, x, ark, tmax)
+{
+	s := int64(0)
+	for k := range tmax {
+		s ^= ark[k].Len & 1
 	}
-} else {
-	*dcount++
-	if *dcount%100000 == 0 {
-		report(">", *dcount, x, ark, tmax)
+	if s != 0 {
+		*count++
+		if *count%100000 == 0 {
+			report("", *count, x, ark, tmax)
+		}
+	} else {
+		*dcount++
+		if *dcount%100000 == 0 {
+			report(">", *dcount, x, ark, tmax)
+		}
 	}
 }
 

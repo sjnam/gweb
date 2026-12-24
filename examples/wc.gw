@@ -55,9 +55,7 @@ func (c *counts) add(d counts) {
 files := os.Args[1:]
 var total counts
 @<Count the standard input if no files were given@>
-for _, name := range files {
-	@<Count one named file@>
-}
+for _, name := range files @<Count one named file@>
 if len(files) > 1 {
 	report(total, "total")
 }
@@ -72,15 +70,17 @@ if len(files) == 0 {
 @ Otherwise each named file is opened, counted, closed, and added to the total.
 A file that cannot be opened produces a diagnostic but does not stop the run.
 @<Count one named file@>=
-f, err := os.Open(name)
-if err != nil {
-	fmt.Fprintln(os.Stderr, "wc:", err)
-	continue
+{
+	f, err := os.Open(name)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "wc:", err)
+		continue
+	}
+	c := countReader(f)
+	f.Close()
+	report(c, name)
+	total.add(c)
 }
-c := countReader(f)
-f.Close()
-report(c, name)
-total.add(c)
 
 @* The scanner.
 The heart of the program reads one |io.Reader| byte by byte. A {\it word\/} is a

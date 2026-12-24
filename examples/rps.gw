@@ -265,9 +265,7 @@ sooner.
 fmt.Println("\nplayers   together   split   best split")
 for k := 2; k <= N; k++ {
 	plan := "together"
-	if best[k] != nil {
-		@<Spell out split |best[k]| as |plan|, marking recursive parts@>
-	}
+	if best[k] != nil @<Spell out split |best[k]| as |plan|, marking recursive parts@>
 	fmt.Printf("%7d   %8s   %5s   %s\n",
 		k, E[k].FloatString(2), C[k].FloatString(2), plan)
 }
@@ -283,20 +281,22 @@ further on its own (|best[m]| is not |nil|) gets one more pair of brackets, as i
 |[16]|, so the eye can tell real groups from recursive nodes.
 
 @<Spell out split |best[k]| as |plan|, marking recursive parts@>=
-var b strings.Builder
-b.WriteByte('[')
-for i, m := range best[k] {
-	if i > 0 {
-		b.WriteByte(' ')
+{
+	var b strings.Builder
+	b.WriteByte('[')
+	for i, m := range best[k] {
+		if i > 0 {
+			b.WriteByte(' ')
+		}
+		if best[m] != nil {
+			fmt.Fprintf(&b, "[%d]", m)
+		} else {
+			fmt.Fprintf(&b, "%d", m)
+		}
 	}
-	if best[m] != nil {
-		fmt.Fprintf(&b, "[%d]", m)
-	} else {
-		fmt.Fprintf(&b, "%d", m)
-	}
+	b.WriteByte(']')
+	plan = b.String()
 }
-b.WriteByte(']')
-plan = b.String()
 
 @ At last we run the program and serve both answers on one plate. The upper table
 answers the first question (the expected rounds playing together), and the lower

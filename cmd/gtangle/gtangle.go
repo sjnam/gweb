@@ -337,9 +337,8 @@ func (t *Tangler) expand(code string, line int, o *buffer, stack []string) error
 			if slices.Contains(stack, name) {
 				return fmt.Errorf("circular reference through <%s>", name)
 			}
-			if o.lineHasCode() || codeFollows(atoms[i+1:]) {
-
-//line cmd/gtangle/gtangle.gw:570
+			if o.lineHasCode() || codeFollows(atoms[i+1:]) /*line cmd/gtangle/gtangle.gw:568*/ {
+//line cmd/gtangle/gtangle.gw:569
 				sub := &buffer{t: t}
 				if err := t.expandPieces(def, sub, append(stack, name)); err != nil {
 					return err
@@ -350,9 +349,8 @@ func (t *Tangler) expand(code string, line int, o *buffer, stack []string) error
 				o.writeRaw(text)
 				file, ln = t.w.Origin(line)
 				o.writeRaw(fmt.Sprintf("/*line %s:%d*/", file, ln))
-
-//line cmd/gtangle/gtangle.gw:551
-			} else {
+			} else /*line cmd/gtangle/gtangle.gw:549*/ {
+//line cmd/gtangle/gtangle.gw:550
 				o.newline()
 				if err := t.expandPieces(def, o, append(stack, name)); err != nil {
 					return err
