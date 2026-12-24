@@ -58,7 +58,7 @@ import (
 	"strings"
 )
 
-@<Functions@>@;
+@<Functions@>
 
 func main() {
 	N := 12 // the largest crowd tabulated; the default when no argument is given

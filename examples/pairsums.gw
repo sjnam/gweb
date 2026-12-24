@@ -157,8 +157,8 @@ end~$j$: at each step it reads off the best line at $P_j$, folds in the fixed pa
 $P_j^2-R_j$, and then admits position~$j$ as a future left end. The running maximum
 is $S^2-Q$; halving it gives the answer.
 @<Solve...@>=
-@<Build the prefix sums |p| and |r|@>@;
-@<Open a tree over the range of |p|@>@;
+@<Build the prefix sums |p| and |r|@>
+@<Open a tree over the range of |p|@>
 best := int64(math.MinInt64)
 tree.add(line{-2 * p[0], p[0]*p[0] + r[0]})
 for j := 1; j <= n; j++ {

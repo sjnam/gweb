@@ -469,8 +469,8 @@ func Split(F PS, n int) []PS {
 	ctx := F.ctx
 	outs := make([]PS, n)
 	demand := make(chan int)
-	@<Start a forwarding goroutine for each branch@>@;
-	@<Run the buffering server@>@;
+	@<Start a forwarding goroutine for each branch@>
+	@<Run the buffering server@>
 	return outs
 }
 
@@ -533,7 +533,7 @@ go func() {
 		}
 		return true
 	}
-	@<Serve demands, fetching new terms of |F| asynchronously@>@;
+	@<Serve demands, fetching new terms of |F| asynchronously@>
 }()
 
 @ If the requested term is already in the buffer, the server answers at once. A
@@ -660,7 +660,7 @@ func Mul(F, G PS) PS {
 		fG := Cmul(f, GG[0])
 		gF := Cmul(g, FF[0])
 		xFG := Xmul(Mul(FF[1], GG[1])) // recursion
-		@<Emit the sum of the three tail series@>@;
+		@<Emit the sum of the three tail series@>
 	}()
 	return P
 }
@@ -864,7 +864,7 @@ func Rev(F PS) PS {
 		}
 		W := Mul(Mul(tail(RR[0]), tail(RR[1])), Subst(F, RR[2])) // ${\bar R}^2 \cdot \bar{\bar F}(R)$
 		c := rneg(f1)
-		@<Emit the remaining coefficients of |R|@>@;
+		@<Emit the remaining coefficients of |R|@>
 	}()
 	return RR[3]
 }
